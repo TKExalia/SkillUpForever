@@ -123,6 +123,7 @@ function ns.RegisterSettings()
 			L["List unlearned recipes"],
 			L["Adds the recipes of the open profession you have not learned under an Unlearned divider, greyed and marked with a trainer or recipe item and the skill it asks. Click a row to preview the recipe."]
 		)
+		Checkbox(rows, "hideLowerUnlearned", L["Hide unlearned recipes below current skill"], L["Hide unlearned recipes whose required profession skill is lower than your current base skill."])
 
 		Checkbox(
 			rows,
