@@ -121,7 +121,11 @@ local function DecorateRow(row, elementData)
 			text:Hide()
 		elseif ns.db.showRowPrices then
 			local d = ns.Describe(recipeInfo, ns.SkillContext())
-			local profit = d.net ~= nil and ns.FormatRowProfit(d, d.net) or "|cffaaaaaaN/A|r"
+			local amount = d.net
+			if ns.db.unlearnedSortMode == "cost" then
+				amount = d.perSkillUp
+			end
+			local profit = amount ~= nil and ns.FormatRowProfit(d, amount) or "|cffaaaaaaN/A|r"
 			FitLabel(row, text, ns.LearnSourceText(entry) .. " · " .. profit, profit, GRAY_FONT_COLOR, true)
 		else
 			FitLabel(row, text, ns.LearnSourceText(entry), nil, GRAY_FONT_COLOR)
@@ -140,7 +144,9 @@ local function DecorateRow(row, elementData)
 	local d = ns.Describe(recipeInfo, ns.SkillContext())
 	if ns.db.showRowPrices then
 		local amount = d.net
-		if ns.db.sortMode ~= "profit" and ns.db.rowCost == "skillup" and d.perSkillUp ~= nil then
+		if not info.learned and ns.db.unlearnedSortMode == "cost" then
+			amount = d.perSkillUp
+		elseif (info.learned and ns.db.sortMode or ns.db.unlearnedSortMode) ~= "profit" and ns.db.rowCost == "skillup" and d.perSkillUp ~= nil then
 			amount = d.perSkillUp
 		end
 		local profit = amount ~= nil and ns.FormatRowProfit(d, amount) or "|cffaaaaaaN/A|r"
