@@ -14,3 +14,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## Future enhancement
 - Show estimated per-craft profit on unlearned recipe rows using the same valuation, sorting, profitable-only filtering and missing-price rules as learned recipes. Preserve learned/unlearned distinction; verify available schematic data and existing preview behavior before changing implementation.
+
+## DE v11 verification
+- User confirmed addon loads from Git clone and unlearned recipe profit display and profit sorting work in-game. Preview click and asynchronous DE refresh not explicitly verified.
