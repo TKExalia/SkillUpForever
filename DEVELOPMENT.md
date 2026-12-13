@@ -20,3 +20,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v12
 - Add cheapest skill-up ordering for unlearned recipes using existing expected net cost per skill-up; display matching amount when selected. Missing estimates sort last. In-game test pending. DE v11 profit sorting verification withdrawn: user reported ordering did not appear to change; separate unlearned sort setting may explain it.
+
+## DE v13
+- Add noauction resale mode: highest known vendor or disenchant value, excluding direct auction sale of crafted output. Reagent and disenchant material pricing unchanged. Shared net-cost path applies to both sorting modes and filters. In-game verification pending.
