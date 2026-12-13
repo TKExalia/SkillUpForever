@@ -126,7 +126,9 @@ local function DecorateRow(row, elementData)
 				amount = d.perSkillUp
 			end
 			local profit = amount ~= nil and ns.FormatRowProfit(d, amount) or "|cffaaaaaaN/A|r"
-			FitLabel(row, text, ns.LearnSourceText(entry) .. " · " .. profit, profit, GRAY_FONT_COLOR, true)
+			local chance = d.chance and ns.FormatRow(d, true)
+			local summary = chance and (chance .. " · " .. profit) or profit
+			FitLabel(row, text, ns.LearnSourceText(entry) .. " · " .. summary, summary, GRAY_FONT_COLOR, true)
 		else
 			FitLabel(row, text, ns.LearnSourceText(entry), nil, GRAY_FONT_COLOR)
 		end
