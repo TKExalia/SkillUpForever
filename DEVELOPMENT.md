@@ -17,3 +17,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v11 verification
 - User confirmed addon loads from Git clone and unlearned recipe profit display and profit sorting work in-game. Preview click and asynchronous DE refresh not explicitly verified.
+
+## DE v12
+- Add cheapest skill-up ordering for unlearned recipes using existing expected net cost per skill-up; display matching amount when selected. Missing estimates sort last. In-game test pending. DE v11 profit sorting verification withdrawn: user reported ordering did not appear to change; separate unlearned sort setting may explain it.
