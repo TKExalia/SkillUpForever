@@ -11,3 +11,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 - Fixed a missing refresh on asynchronous DE item data in commit d2a250e. Runtime verification pending: open a profession with uncached equipment, check that DE values populate without reopening the window, and compare list, tooltip and detail pane. Remaining audit: price invalidation, sorting/filter consistency and automated tests.
 
 - Repository flattened for direct cloning into AddOns; original README and changelog preserved under UPSTREAM_ names.
+
+## Future enhancement
+- Show estimated per-craft profit on unlearned recipe rows using the same valuation, sorting, profitable-only filtering and missing-price rules as learned recipes. Preserve learned/unlearned distinction; verify available schematic data and existing preview behavior before changing implementation.
