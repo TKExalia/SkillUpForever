@@ -5,3 +5,7 @@ Baseline: upstream distribution 1.22.3 (`upstream-1.22.3`). Fork snapshot: `de-v
 Next: audit valuation consistency across recipe list, sorting, tooltips and crafting panel; verify missing prices, quantity handling, auction fees and Disenchant Buddy integration. Test profitable-only filter, source suffixes and skill-up visibility in-game. Do not claim runtime verification from static checks. Prefer autonomous work until a user decision or in-game test is required.
 
 Upstream updates: import into a separate branch, compare against the baseline and merge selectively. Do not overwrite fork changes. Package only the addon directory. The workflow produces a downloadable Actions artifact; it does not publish releases automatically.
+
+## Latest checkpoint
+- Initial packaging workflow succeeded (run 49092689722).
+- Fixed a missing refresh on asynchronous DE item data in commit d2a250e. Runtime verification pending: open a profession with uncached equipment, check that DE values populate without reopening the window, and compare list, tooltip and detail pane. Remaining audit: price invalidation, sorting/filter consistency and automated tests.
