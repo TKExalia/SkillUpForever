@@ -20,3 +20,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v12
 - Add cheapest skill-up sorting for unlearned recipes and matching row valuation.
+
+## DE v13
+- Add highest vendor or disenchant valuation option, excluding direct auction resale.
