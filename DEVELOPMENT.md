@@ -38,3 +38,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v18
 - Replace lower-skill unlearned filter with above-current-skill filter, per user clarification. New setting defaults off; unknown requirements retained. In-game verification pending.
+
+## DE v19
+- Fix detail profit formatting: RoundMoney expects nonnegative magnitude; preserve raw profit sign before rounding. Client verification pending.
