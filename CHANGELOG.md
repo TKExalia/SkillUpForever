@@ -17,3 +17,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 - Show per-craft profit on supplemental unlearned recipe rows, prioritizing profit over learning-source text when space is limited.
 - Add unlearned profit sort and bump displayed fork version.
 - User verified unlearned profit display and sorting in-game.
+
+## DE v12
+- Add cheapest skill-up sorting for unlearned recipes and matching row valuation.
