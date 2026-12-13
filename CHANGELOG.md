@@ -23,3 +23,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v13
 - Add highest vendor or disenchant valuation option, excluding direct auction resale.
+
+## DE v14
+- Add Show 100% skill-up chance checkbox, disabled by default.
