@@ -35,3 +35,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v17
 - Add hide unlearned recipes below current skill filter.
+
+## DE v18
+- Replace lower-skill unlearned filter with above-current-skill filter, per user clarification. New setting defaults off; unknown requirements retained. In-game verification pending.
