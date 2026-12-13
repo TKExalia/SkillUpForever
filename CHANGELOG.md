@@ -12,3 +12,8 @@ These describe the intended changes; in-game verification remains outstanding. O
 - Refresh recipe valuations when asynchronous disenchant item data arrives, even if the vendor price is unchanged. Clear pending requests on completion so failed requests can be retried.
 
 - Flatten repository for direct Git installation; retain the SkillUpForever/ directory inside packaged ZIPs.
+
+## DE v11
+- Show per-craft profit on supplemental unlearned recipe rows, prioritizing profit over learning-source text when space is limited.
+- Add unlearned profit sort and bump displayed fork version.
+- User verified unlearned profit display and sorting in-game.
