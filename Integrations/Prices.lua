@@ -1886,9 +1886,9 @@ function ns.CraftProfitText(recipeID, cost)
  local values = ns.CraftSaleValues(recipeID)
  local function profit(v)
   if not cost or not v then return "|cffaaaaaaNo price data|r" end
-  local amount = ns.Model.RoundMoney(v.copper - cost)
+  local amount = v.copper - cost
   if amount == 0 then return ns.FormatNet(0, false) end
-  return ns.FormatSigned(math.abs(amount), amount > 0)
+  return ns.FormatSigned(ns.Model.RoundMoney(math.abs(amount)), amount > 0)
  end
  local best = ns.BestCraftSale(values, "highest")
  local names = { vendor = "Vendor", auction = "Auction", disenchant = "Disenchant", sale = "Regional sale" }
