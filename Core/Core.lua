@@ -31,6 +31,7 @@ local DEFAULTS = {
 	showRowText = true,
 	showRowChance = true,
 	showRowChance100 = false,
+	hideLowerUnlearned = false,
 	showUnlearned = false, -- also list recipes this character has not learned, greyed, with where they are learned
 	profitableOnly = false, -- show only recipes with a known positive per-craft profit
 	buffsOnly = false, -- list only recipes whose product is a buff this character's level can use
