@@ -643,6 +643,9 @@ local function AddFilterMenu(owner, rootDescription)
 			return MenuResponse.Refresh
 		end)
 	end
+	rootDescription:CreateButton(L["SkillUp Forever settings"], function()
+		ns.OpenSettings()
+	end)
 	rootDescription:CreateTitle(L["Sort recipes"])
 	for _, option in ipairs(ns.SORT_OPTIONS) do -- menu-scroll-ok: SORT_OPTIONS is six fixed sort modes
 		rootDescription:CreateRadio(option[2], function(mode)
@@ -673,6 +676,19 @@ end
 function ns.AttachRecipeList()
 	local craftingPage = ProfessionsFrame.CraftingPage --[[@as SkillUpCraftingPage]]
 	recipeList = craftingPage.RecipeList
+	-- Addon-owned shortcut, outside the native recipe list and its protected selection path.
+	local settingsButton = CreateFrame("Button", nil, craftingPage)
+	settingsButton:SetSize(22, 22)
+	settingsButton:SetPoint("TOPRIGHT", craftingPage, "TOPRIGHT", -8, -8)
+	settingsButton:SetNormalTexture("Interface\\\\Buttons\\\\UI-OptionsButton")
+	settingsButton:SetHighlightTexture("Interface\\\\Buttons\\\\ButtonHilight-Square", "ADD")
+	settingsButton:SetScript("OnClick", function() ns.OpenSettings() end)
+	settingsButton:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("SkillUp Forever settings")
+		GameTooltip:Show()
+	end)
+	settingsButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	bindPreview = ns.AttachRecipePreview(craftingPage)
 	-- No iterateExisting: it calls back as (frame, data), not (owner, frame, data),
 	-- and the list is still empty when Blizzard_Professions finishes loading.
