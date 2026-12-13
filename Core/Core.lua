@@ -116,6 +116,7 @@ ns.CRAFT_VALUE_OPTIONS = {
 	{ "none", L["Don't count it"] },
 	{ "vendor", L["Vendor sell price"] },
 	{ "highest", L["Highest value (vendor, auction, disenchant)"] },
+	{ "noauction", L["Highest value (vendor or disenchant)"] },
 	{ "auction", L["Auction only"] },
 	{ "sale", L["Region sale average if higher"] },
 	{ "disenchant", L["Disenchant value only"] },
