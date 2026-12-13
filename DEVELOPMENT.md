@@ -23,3 +23,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v13
 - Add noauction resale mode: highest known vendor or disenchant value, excluding direct auction sale of crafted output. Reagent and disenchant material pricing unchanged. Shared net-cost path applies to both sorting modes and filters. In-game verification pending.
+
+## DE v14
+- Add optional 100% skill-up row display, off by default, subordinate to showRowChance. Supplemental unlearned price rows also display chance when available. In-game verification pending.
