@@ -35,3 +35,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v17
 - Optional filter hides unlearned recipes with known required skill strictly below current base profession skill. Unknown thresholds retained; learned rows unchanged. In-game verification pending.
+
+## DE v18
+- Replace lower-skill unlearned filter with above-current-skill filter, per user clarification. New setting defaults off; unknown requirements retained. In-game verification pending.
