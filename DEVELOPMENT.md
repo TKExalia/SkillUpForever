@@ -32,3 +32,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v16
 - Add addon-owned settings shortcut at crafting page top right and Filter menu fallback, using existing combat-aware OpenSettings. Placement, texture and click behavior require in-game verification.
+
+## DE v17
+- Optional filter hides unlearned recipes with known required skill strictly below current base profession skill. Unknown thresholds retained; learned rows unchanged. In-game verification pending.
