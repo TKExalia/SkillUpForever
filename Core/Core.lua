@@ -30,6 +30,7 @@ local DEFAULTS = {
 	workingOvertimeOffSeen = false, -- the estimate's off default has reached this player once (#741)
 	showRowText = true,
 	showRowChance = true,
+	showRowChance100 = false,
 	showUnlearned = false, -- also list recipes this character has not learned, greyed, with where they are learned
 	profitableOnly = false, -- show only recipes with a known positive per-craft profit
 	buffsOnly = false, -- list only recipes whose product is a buff this character's level can use
@@ -906,7 +907,7 @@ function ns.FormatRow(d, chanceOnly)
 		return tostring(d.thresholds[1])
 	end
 	local chance = string.format("%d%%", math.floor(d.chance * 100 + 0.5))
-	local showChance = ns.db.showRowChance and chance ~= "100%"
+	local showChance = ns.db.showRowChance and (ns.db.showRowChance100 or chance ~= "100%")
 	if chanceOnly then
 		return showChance and chance or nil
 	end
