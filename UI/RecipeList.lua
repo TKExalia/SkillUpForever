@@ -117,7 +117,15 @@ local function DecorateRow(row, elementData)
 	-- A recipe SkillUp added sits under the Unlearned divider, which already says it is not learned: its text is
 	-- where and at what skill it is learned, grey like the names Blizzard greys.
 	if entry then
-		FitLabel(row, text, ns.LearnSourceText(entry), nil, GRAY_FONT_COLOR)
+		if not ns.db.showRowText then
+			text:Hide()
+		elseif ns.db.showRowPrices then
+			local d = ns.Describe(recipeInfo, ns.SkillContext())
+			local profit = d.net ~= nil and ns.FormatRowProfit(d, d.net) or "|cffaaaaaaN/A|r"
+			FitLabel(row, text, ns.LearnSourceText(entry) .. " · " .. profit, profit, GRAY_FONT_COLOR, true)
+		else
+			FitLabel(row, text, ns.LearnSourceText(entry), nil, GRAY_FONT_COLOR)
+		end
 		-- Keep Blizzard's selection script off for these partial records. The addon-owned preview button handles
 		-- clicks; the row can still raise its tooltip when the button is hidden.
 		row:EnableMouse(false)
