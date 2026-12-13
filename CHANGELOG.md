@@ -29,3 +29,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v15
 - Prioritize full chance and profit text over long recipe names.
+
+## DE v16
+- Add profession window settings shortcut and Filter menu settings entry.
