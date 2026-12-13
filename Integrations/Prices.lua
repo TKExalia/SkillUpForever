@@ -1831,7 +1831,7 @@ function ns.CraftSaleValues(recipeID, mode)
   if copper == nil then return nil end
   return { copper = copper * output.quantity, source = source, quantity = output.quantity }
  end
- if not mode or mode == "highest" or mode == "vendor" or mode == "sale" then
+ if not mode or mode == "highest" or mode == "noauction" or mode == "vendor" or mode == "sale" then
   local sell = ObservedSellPrice(output.itemID)
   values.vendor = sell and sell > 0 and value(sell, "vendor") or nil
  end
@@ -1839,7 +1839,7 @@ function ns.CraftSaleValues(recipeID, mode)
   local ah = AuctionPrice(output.itemID)
   values.auction = ah and ah.copper > 0 and value(ah.copper * (1 - AUCTION_CUT), "auction") or nil
  end
- if not mode or mode == "highest" or mode == "disenchant" then
+ if not mode or mode == "highest" or mode == "noauction" or mode == "disenchant" then
   values.disenchant, values.disenchantReason = DisenchantValue(output)
  end
  if mode == "sale" then
@@ -1851,6 +1851,7 @@ end
 function ns.BestCraftSale(values, mode)
  local best
  local keys = mode == "highest" and { "vendor", "auction", "disenchant" }
+  or mode == "noauction" and { "vendor", "disenchant" }
   or mode == "sale" and { "vendor", "sale" } or { mode }
  for _, key in ipairs(keys) do
   local v = values[key]
