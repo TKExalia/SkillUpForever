@@ -152,6 +152,8 @@ function ns.RegisterSettings()
 			L["Hide the skill-up percentage without hiding recipe prices or changing skill-up calculations."]
 		)
 
+		Checkbox(rows, "showRowChance100", L["Show 100% skill-up chance"], L["Also display guaranteed skill-ups when skill-up percentages are enabled."])
+
 		Checkbox(
 			rows,
 			"showRowPrices",
