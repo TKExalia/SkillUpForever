@@ -1,0 +1,7 @@
+# Development checkpoint
+
+Baseline: upstream distribution 1.22.3 (`upstream-1.22.3`). Fork snapshot: `de-v10`. Preserve upstream credits, license, bundled libraries and data. Keep changes focused; update this checkpoint and fork changelog with each development batch.
+
+Next: audit valuation consistency across recipe list, sorting, tooltips and crafting panel; verify missing prices, quantity handling, auction fees and Disenchant Buddy integration. Test profitable-only filter, source suffixes and skill-up visibility in-game. Do not claim runtime verification from static checks. Prefer autonomous work until a user decision or in-game test is required.
+
+Upstream updates: import into a separate branch, compare against the baseline and merge selectively. Do not overwrite fork changes. Package only the addon directory. The workflow produces a downloadable Actions artifact; it does not publish releases automatically.

@@ -1,0 +1,9 @@
+# Fork changelog
+
+## DE v10
+- Imported original 1.22.3 distribution and cumulative DE v1–v10 modifications as separate commits.
+- Expected disenchant value, highest-value resale selection, profit sorting and comparison displays.
+- Recipe row valuation suffixes, profitable-only filter, optional skill-up percentage and suppression of 100% chance.
+- Missing valuation display and profit-priority layout changes.
+
+These describe the intended changes; in-game verification remains outstanding. Original upstream changelog is retained inside the addon folder.
