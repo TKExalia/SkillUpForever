@@ -7,3 +7,6 @@
 - Missing valuation display and profit-priority layout changes.
 
 These describe the intended changes; in-game verification remains outstanding. Original upstream changelog is retained inside the addon folder.
+
+## Unreleased
+- Refresh recipe valuations when asynchronous disenchant item data arrives, even if the vendor price is unchanged. Clear pending requests on completion so failed requests can be retried.
