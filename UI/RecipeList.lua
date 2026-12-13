@@ -308,12 +308,28 @@ end
 ---@param seen table<integer, boolean>
 ---@param ctx SkillUpContext
 ---@return SkillUpRecipeNodeData[]
+local function HasMaterials(recipeID)
+ local reagents = ns.Reagents(recipeID)
+ if not reagents then return false end
+ local required = {}
+ for _, reagent in ipairs(reagents) do
+  required[reagent.itemID] = (required[reagent.itemID] or 0) + reagent.quantity
+ end
+ for itemID, quantity in pairs(required) do
+  local count = ns.Readable(C_Item.GetItemCount(itemID, true))
+  if type(count) ~= "number" or count < quantity then return false end
+ end
+ return true
+end
+
 local function UnlearnedMissing(seen, ctx)
 	local missing = {}
 	-- The client's name filter, not the box: a level search such as "10-20" is an item level range to it.
 	local search = C_TradeSkillUI.GetRecipeItemNameFilter()
 	local getOnlySkillUps = C_TradeSkillUI.GetOnlyShowSkillUpRecipes
 	local onlySkillUps = getOnlySkillUps and ns.Readable(getOnlySkillUps())
+ local getMaterials = C_TradeSkillUI.GetOnlyShowMakeableRecipes
+ local onlyMaterials = getMaterials and ns.Readable(getMaterials())
 	local minimum, maximum = 0, 0
 	if C_TradeSkillUI.GetRecipeItemLevelFilter then
 		local low, high = C_TradeSkillUI.GetRecipeItemLevelFilter()
@@ -324,6 +340,7 @@ local function UnlearnedMissing(seen, ctx)
 			not seen[entry.recipeID]
 			and MatchesSearch(entry.name, search)
 			and (not onlySkillUps or CanGainSkill(entry, ctx))
+   and (not onlyMaterials or HasMaterials(entry.recipeID))
 			and MatchesItemLevel(entry.recipeID, minimum, maximum)
 		then
 			seen[entry.recipeID] = true
