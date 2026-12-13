@@ -2180,13 +2180,13 @@ function ns.InitPrices()
 		ns.Changed("prices", nil, items)
 	end
 	ns.WhenEvent("GET_ITEM_INFO_RECEIVED", function(itemID, success)
+		local requestedDE = deRequested[itemID]
+		deRequested[itemID] = nil
 		local used = awaitingSell[itemID]
-		if used == nil then
-			return nil
-		end
 		awaitingSell[itemID] = nil
 		local sell = success and ns.Readable((select(11, C_Item.GetItemInfo(itemID))))
-		if sell == nil or sell == used then
+		-- DE data can arrive even when the vendor quote was never requested or did not change.
+		if not (requestedDE and success) and (used == nil or sell == nil or sell == used) then
 			return nil
 		end
 		repricedItems[itemID] = true
