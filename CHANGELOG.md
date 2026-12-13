@@ -32,3 +32,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v16
 - Add profession window settings shortcut and Filter menu settings entry.
+
+## DE v17
+- Add hide unlearned recipes below current skill filter.
