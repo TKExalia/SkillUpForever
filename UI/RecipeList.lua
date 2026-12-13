@@ -41,7 +41,11 @@ local function FitLabel(row, text, full, short, color, priority)
 	local available = right - inset - left - count
 	local nameSpace = available
 	if priority and short then
-		text:SetText(short)
+		text:SetText(full or short)
+		local fullWidth = text:GetUnboundedStringWidth()
+		if available - fullWidth - 4 < 40 then
+			text:SetText(short)
+		end
 		nameSpace = math.max(1, available - text:GetUnboundedStringWidth() - 4)
 	end
 	local nameWidth = math.max(1, math.min(row.Label:GetUnboundedStringWidth(), nameSpace))
