@@ -41,3 +41,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v19
 - Fix detail profit formatting: RoundMoney expects nonnegative magnitude; preserve raw profit sign before rounding. Client verification pending.
+
+## DE v20
+- Supplemental unlearned recipes honor native Have Materials filter via reagent counts including bank; unknown schematics excluded when active. Existing search, skill-up and item-level filters retained. Client API and refresh verification pending.
