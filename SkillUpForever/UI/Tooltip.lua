@@ -432,13 +432,18 @@ local function AddCost(tooltip, recipeID, d)
 		end
 		tooltip:AddDoubleLine(label, string.format(L["%s (%s)"], Money(value.copper), detail), 1, 0.82, 0, 1, 1, 1)
 	end
-	if ns.db.craftValue ~= "none" then
+	do
 		local values = ns.CraftSaleValues(recipeID)
 		if values.vendor then
 			AddSaleValue(L["Vendor sell price"], values.vendor)
 		end
 		if values.auction then
 			AddSaleValue(L["Auction price"], values.auction)
+		end
+		if values.disenchant then
+			AddSaleValue(L["Expected disenchant value"], values.disenchant)
+		else
+			tooltip:AddDoubleLine(L["Expected disenchant value"], values.disenchantReason or "No recipe output", 1, 0.82, 0, 0.7, 0.7, 0.7)
 		end
 		if d.value and d.value.volume ~= nil then
 			tooltip:AddDoubleLine(
@@ -700,7 +705,7 @@ local function PatternProfitLines(itemID)
 		local d = info and ns.Describe(info, ns.SkillContext())
 		local values = d and d.cost and ns.CraftSaleValues(recipeID)
 		for _, sale in
-			ipairs(values and { { "Vendor sell price", values.vendor }, { "Auction price", values.auction } } or {})
+			ipairs(values and { { "Vendor sell price", values.vendor }, { "Auction price", values.auction }, { "Expected disenchant value", values.disenchant } } or {})
 		do
 			local label, value = sale[1], sale[2]
 			if value then

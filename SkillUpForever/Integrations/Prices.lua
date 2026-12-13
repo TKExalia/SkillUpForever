@@ -1783,60 +1783,87 @@ end
 ---@param recipeID integer
 ---@return SkillUpValue?
 ---@return boolean?
-local function CraftValue(recipeID)
-	local output = ns.RecipeOutput(recipeID)
-	if not output then
-		return nil
+local deOutputs = {}
+local deRequested = {}
+local function DisenchantValue(output)
+	local buddy = _G.DisenchantBuddy
+	local api = buddy and buddy.API and buddy.API.v1
+	if not api or not api.GetDisenchantResults then return nil, "Disenchant Buddy unavailable" end
+	local itemID = output.itemID
+	if not C_Item.GetItemInfo(itemID) then
+		if not deRequested[itemID] then
+			deRequested[itemID] = true
+			ns.RequestItemData(itemID)
+		end
+		return nil, "Waiting for item data"
 	end
-	local mode = ns.db.craftValue
-	if mode == "none" then
-		return nil
+	local ok, results = pcall(api.GetDisenchantResults, "SkillUpForever", itemID)
+	if not ok then return nil, "Disenchant Buddy API error" end
+	if type(results) ~= "table" or #results == 0 then
+		local _, _, quality, level, _, _, _, _, _, _, _, classID = C_Item.GetItemInfo(itemID)
+		return nil, string.format("No DE data (ID %s, Q%s, iLvl %s, class %s)", tostring(itemID), tostring(quality), tostring(level), tostring(classID))
 	end
-	local sell = ObservedSellPrice(output.itemID)
-	---@type number?
-	local market = nil
-	---@type 'auction'|'sale'?
-	local marketSource = nil
-	if mode == "auction" then
-		local ah = AuctionPrice(output.itemID)
-		market, marketSource = ah and ah.copper, "auction"
-	elseif mode == "sale" then
-		market, marketSource = TradeSkillMasterSale(output.itemID), "sale"
+	local total = 0
+	local missing
+	for _, result in ipairs(results) do
+		local material = result.itemId
+		local outputs = deOutputs[material] or {}
+		deOutputs[material] = outputs
+		outputs[itemID] = true
+		local price = AuctionPrice(material)
+		if not price or price.copper <= 0 then
+			missing = missing or material
+		else
+			total = total + price.copper * (1 - AUCTION_CUT) * result.probability / 100
+				* (result.minQuantity + result.maxQuantity) / 2
+		end
 	end
-	local each, source = ItemValue(sell, market, marketSource)
-	if not (each and source) then
-		return nil, not (sell or market)
-	end
-	local volume = TradeSkillMasterSoldPerDay(output.itemID)
-	return { copper = each * output.quantity, source = source, quantity = output.quantity, volume = volume }
+	if missing then return nil, "Missing material price: " .. (C_Item.GetItemInfo(missing) or tostring(missing)) end
+	return { copper = math.floor(total * output.quantity + 0.5), source = "disenchant", quantity = output.quantity }
 end
 
--- What one craft sells for at a vendor and at the auction house, both at once, for the tooltip's comparison:
--- the vendor's guaranteed price and the chosen auction source's listing after the house's cut. A zero vendor
--- price counts for nothing; an auction source's zero is still its answer, as in ItemValue. Disenchant value is
--- deliberately absent: #464 holds it until authoritative Forever yield data exists.
----@param recipeID integer
----@return { vendor?: SkillUpValue, auction?: SkillUpValue }
-function ns.CraftSaleValues(recipeID)
-	local recipe = Recipe(recipeID)
-	local output = recipe and recipe.output
-	if not output then
-		return {}
-	end
-	local sell = SellPrice(output.itemID)
-	local vendor = sell
-			and sell > 0
-			and { copper = sell * output.quantity, source = "vendor", quantity = output.quantity }
-		or nil
-	local ah = AuctionPrice(output.itemID)
-	local auction = ah
-			and {
-				copper = ah.copper * (1 - AUCTION_CUT) * output.quantity,
-				source = "auction",
-				quantity = output.quantity,
-			}
-		or nil
-	return { vendor = vendor, auction = auction }
+-- Shared sale estimates for all recipe surfaces. Unknown values stay nil.
+function ns.CraftSaleValues(recipeID, mode)
+ local output = ns.RecipeOutput(recipeID)
+ if not output then return {} end
+ local values = {}
+ local function value(copper, source)
+  if copper == nil then return nil end
+  return { copper = copper * output.quantity, source = source, quantity = output.quantity }
+ end
+ if not mode or mode == "highest" or mode == "vendor" or mode == "sale" then
+  local sell = ObservedSellPrice(output.itemID)
+  values.vendor = sell and sell > 0 and value(sell, "vendor") or nil
+ end
+ if not mode or mode == "highest" or mode == "auction" then
+  local ah = AuctionPrice(output.itemID)
+  values.auction = ah and ah.copper > 0 and value(ah.copper * (1 - AUCTION_CUT), "auction") or nil
+ end
+ if not mode or mode == "highest" or mode == "disenchant" then
+  values.disenchant, values.disenchantReason = DisenchantValue(output)
+ end
+ if mode == "sale" then
+  values.sale = value(TradeSkillMasterSale(output.itemID), "sale")
+ end
+ return values
+end
+
+function ns.BestCraftSale(values, mode)
+ local best
+ local keys = mode == "highest" and { "vendor", "auction", "disenchant" }
+  or mode == "sale" and { "vendor", "sale" } or { mode }
+ for _, key in ipairs(keys) do
+  local v = values[key]
+  if v and (not best or v.copper > best.copper) then best = v end
+ end
+ return best
+end
+
+local function CraftValue(recipeID)
+ local mode = ns.db.craftValue
+ if mode == "none" then return nil end
+ local best = ns.BestCraftSale(ns.CraftSaleValues(recipeID, mode), mode)
+ return best, not best
 end
 
 -- What one craft costs, the one place that says so. Unknown is nil, never free.
@@ -1851,6 +1878,31 @@ function ns.CraftCost(recipeID)
 	end
 	local value, unpriced = CraftValue(recipeID)
 	return cost, value, not unpriced and cost - (value and value.copper or 0) or nil
+end
+
+-- Shared per-craft comparison text for learned and unlearned detail panes.
+function ns.CraftProfitText(recipeID, cost)
+ local values = ns.CraftSaleValues(recipeID)
+ local function profit(v)
+  if not cost or not v then return "|cffaaaaaaNo price data|r" end
+  local amount = ns.Model.RoundMoney(v.copper - cost)
+  if amount == 0 then return ns.FormatNet(0, false) end
+  return ns.FormatSigned(math.abs(amount), amount > 0)
+ end
+ local best = ns.BestCraftSale(values, "highest")
+ local names = { vendor = "Vendor", auction = "Auction", disenchant = "Disenchant", sale = "Regional sale" }
+ local lines = {
+  "To craft: " .. (cost and ns.FormatNet(cost, false) or "|cffaaaaaaNo price data|r"),
+  "Vendor profit: " .. profit(values.vendor),
+  "Auction profit: " .. profit(values.auction),
+  "Disenchant profit: " .. profit(values.disenchant),
+  "Best known profit" .. (best and " (" .. names[best.source] .. ")" or "") .. ": " .. profit(best),
+ }
+ if ns.db.craftValue ~= "highest" then
+  local selected = ns.BestCraftSale(ns.CraftSaleValues(recipeID, ns.db.craftValue), ns.db.craftValue)
+  lines[#lines+1] = "Selected method: " .. (ns.db.craftValue == "none" and "No resale" or (selected and names[selected.source] or ns.db.craftValue))
+ end
+ return table.concat(lines, "\n")
 end
 
 ---@param recipeID integer
@@ -2022,6 +2074,11 @@ local auctionPending, entered = false, false
 local function PublishAuctionPrices()
 	auctionPending = false
 	local changed, refresh = CompareAuctionPrices()
+	local affected = {}
+	for material in pairs(changed) do
+		for output in pairs(deOutputs[material] or {}) do affected[output] = true end
+	end
+	for output in pairs(affected) do changed[output] = true end
 	for itemID, before in pairs(sellQuotes) do
 		if (SellPrice(itemID) or false) ~= before then
 			changed[itemID], refresh = true, true

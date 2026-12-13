@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## X-Forever-Core: v1.18.9
-## Title: SkillUp Forever
+## Title: SkillUp Forever (DE v10)
 ## Notes: Required skill, colour thresholds and skill-up chance for every recipe in the Professions window.
 ## Notes-deDE: Benötigte Fertigkeit, Farbschwellen und Chance auf Fertigkeitspunkt für jedes Rezept im Berufsfenster.
 ## Notes-esES: Habilidad requerida, umbrales de color y probabilidad de subida para cada receta en la ventana de profesiones.
@@ -12,7 +12,7 @@
 ## Notes-zhCN: 在专业窗口中为每个配方显示所需技能、颜色分界点和技能提升几率。
 ## Notes-zhTW: 在專業技能視窗中為每個配方顯示所需技能、顏色分界點和技能提升機率。
 ## Author: cjber
-## Version: 1.22.3
+## Version: 1.22.3-DE10
 ## Category: Professions
 ## X-License: GPL-3.0-or-later
 ## X-Website: https://github.com/cjber/skillup-forever
@@ -20,7 +20,7 @@
 ## X-Curse-Project-ID: 1705762
 ## SavedVariables: SkillUpForeverDB
 ## X-Forever-Core-Embed: 1
-## OptionalDeps: Auctionator, TradeSkillMaster, AuctionDB, NaowhForever, NaowhForever_QoL, ForeverLedger, TomTom, Syndicator, ShortestPathForever, QuestieDB, Questie, AtlasLootClassic, ForeverCore
+## OptionalDeps: DisenchantBuddy, Auctionator, TradeSkillMaster, AuctionDB, NaowhForever, NaowhForever_QoL, ForeverLedger, TomTom, Syndicator, ShortestPathForever, QuestieDB, Questie, AtlasLootClassic, ForeverCore
 ## IconTexture: Interface\AddOns\SkillUpForever\media\Icon
 ## X-Forever-Icon: Interface\Icons\INV_Scroll_03
 ## AddonCompartmentFunc: SkillUpForever_OnAddonCompartmentClick

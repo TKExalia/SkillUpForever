@@ -126,6 +126,13 @@ function ns.RegisterSettings()
 
 		Checkbox(
 			rows,
+			"profitableOnly",
+			L["Only profitable recipes"],
+			L["Hide recipes with a loss, no profit, or unknown prices, using the selected craft valuation per craft."]
+		)
+
+		Checkbox(
+			rows,
 			"buffsOnly",
 			L["Only buffs for your level"],
 			L["Lists only the recipes whose product is a buff you can use at your level: elixirs, flasks, Well Fed food, protection potions, stones, oils and armour kits. Highest required level first. Learned recipes come first, then unlearned ones when those are listed."]
@@ -136,6 +143,13 @@ function ns.RegisterSettings()
 			"showRowText",
 			L["Show skill on recipe rows"],
 			L["Skill-up chance and cost per skill-up at the right of each recipe."]
+		)
+
+		Checkbox(
+			rows,
+			"showRowChance",
+			L["Show skill-up percentage on recipe rows"],
+			L["Hide the skill-up percentage without hiding recipe prices or changing skill-up calculations."]
 		)
 
 		Checkbox(

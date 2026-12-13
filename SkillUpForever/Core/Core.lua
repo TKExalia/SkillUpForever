@@ -29,7 +29,9 @@ local DEFAULTS = {
 	includeWorkingOvertime = false, -- how the server applies the talent's bonus is not confirmed (#741)
 	workingOvertimeOffSeen = false, -- the estimate's off default has reached this player once (#741)
 	showRowText = true,
+	showRowChance = true,
 	showUnlearned = false, -- also list recipes this character has not learned, greyed, with where they are learned
+	profitableOnly = false, -- show only recipes with a known positive per-craft profit
 	buffsOnly = false, -- list only recipes whose product is a buff this character's level can use
 	showSkill = false,
 	showTooltip = true,
@@ -38,7 +40,7 @@ local DEFAULTS = {
 	showRowPrices = true,
 	rowCost = "skillup", -- "skillup" (cost per skill-up) or "craft" (net per craft)
 	priceSource = "auctionator", -- the auction addon whose price wins when both are installed; the other fills gaps
-	craftValue = "vendor",
+	craftValue = "highest",
 	valueGathered = true, -- a reagent you gather costs what it would sell for, not nothing
 	gatheredValueSeen = false, -- the sale-value default has reached this player once (#807)
 	auctionOnly = false, -- a self-supplied reagent costs a market price, and is unpriced when none is known
@@ -111,8 +113,10 @@ ns.PRICE_SOURCE_OPTIONS = {
 ns.CRAFT_VALUE_OPTIONS = {
 	{ "none", L["Don't count it"] },
 	{ "vendor", L["Vendor sell price"] },
-	{ "auction", L["Auction price if higher"] },
+	{ "highest", L["Highest value (vendor, auction, disenchant)"] },
+	{ "auction", L["Auction only"] },
 	{ "sale", L["Region sale average if higher"] },
+	{ "disenchant", L["Disenchant value only"] },
 }
 -- Beside the window by default: next to the recipe row, the tooltip covered the reagents (#163).
 ns.RECIPE_TOOLTIP_OPTIONS = {
@@ -209,6 +213,11 @@ end
 -- are always the base and whatever did load is merged over them.
 local function LoadDB()
 	local loaded = type(SkillUpForeverDB) == "table" and SkillUpForeverDB or {}
+	if not loaded.deV4Migrated then
+		loaded.craftValue = "highest"
+		loaded.deV4Migrated = true
+	end
+	loaded.includeDisenchant = nil
 	-- Reagent tooltips were on or off before they had a compact mode.
 	if loaded.showReagentTooltip == false then
 		loaded.reagentTooltip = "off"
@@ -878,6 +887,13 @@ end
 ---@param d SkillUpDescription
 ---@param chanceOnly? boolean
 ---@return string
+function ns.FormatRowProfit(d, amount)
+	local sources = { vendor = "V", auction = "A", disenchant = "D", sale = "S" }
+	local suffix = d.value and sources[d.value.source]
+	return ns.FormatSigned(ns.Model.RoundMoney(math.abs(amount)), amount < 0)
+		.. (suffix and (" |cffaaaaaa" .. suffix .. "|r") or "")
+end
+
 function ns.FormatRow(d, chanceOnly)
 	if not d.thresholds then
 		return "?"
@@ -887,19 +903,22 @@ function ns.FormatRow(d, chanceOnly)
 		return tostring(d.thresholds[1])
 	end
 	local chance = string.format("%d%%", math.floor(d.chance * 100 + 0.5))
+	local showChance = ns.db.showRowChance and chance ~= "100%"
 	if chanceOnly then
-		return chance
+		return showChance and chance or nil
 	end
 	local parts = {}
 	if ns.db.showSkill then
 		parts[#parts + 1] = tostring(d.thresholds[1])
 	end
-	parts[#parts + 1] = chance
+	if showChance then
+		parts[#parts + 1] = chance
+	end
 	-- A negative amount is a profit, a positive one a cost.
 	local mode = ns.db.rowCost
 	local amount = mode == "craft" and d.net or mode == "skillup" and d.perSkillUp or nil
 	if ns.db.showRowPrices and amount then
-		parts[#parts + 1] = ns.FormatSigned(ns.Model.RoundMoney(math.abs(amount)), amount < 0)
+		parts[#parts + 1] = ns.FormatRowProfit(d, amount)
 	end
 	return table.concat(parts, L[" · "])
 end

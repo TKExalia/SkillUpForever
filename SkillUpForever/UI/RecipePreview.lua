@@ -274,26 +274,8 @@ local function Requirements(recipeID)
 end
 
 ---@param description SkillUpDescription
-local function PriceText(description)
-	if not description.cost then
-		return L["Reagents not priced yet."]
-	end
-	-- The learned pane's Auctionator labels can be reused without reading its crafting transaction.
-	local toCraft = _G["AUCTIONATOR_L_TO_CRAFT_COLON"] or (L["Per craft"] .. ":")
-	local cost = HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(ns.FormatNet(description.cost, false))
-	local text = toCraft .. " " .. cost
-	local net = description.net
-	if description.value and net then
-		local profit = _G["AUCTIONATOR_L_PROFIT_COLON"] or (L["Profit per craft"] .. ":")
-		local amount = ns.FormatNet(math.abs(net), false)
-		if net > 0 then
-			amount = RED_FONT_COLOR:WrapTextInColorCode("-" .. amount)
-		else
-			amount = HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(amount)
-		end
-		text = text .. "\n" .. profit .. " " .. amount
-	end
-	return text
+local function PriceText(description, recipeID)
+ return ns.CraftProfitText(recipeID, description.cost)
 end
 
 local function Refresh()
@@ -419,7 +401,7 @@ local function Refresh()
 	for i = reagentCount + 1, #preview.Rows do
 		preview.Rows[i]:Hide()
 	end
-	local cost = reagents and PriceText(d)
+	local cost = reagents and PriceText(d, recipeID)
 	if not reagents then
 		cost = "?"
 	end

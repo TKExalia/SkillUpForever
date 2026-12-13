@@ -24,7 +24,7 @@ end
 ---@param full string?
 ---@param short string?
 ---@param color ColorMixin?
-local function FitLabel(row, text, full, short, color)
+local function FitLabel(row, text, full, short, color, priority)
 	local locked = row.LockedIcon:IsShown()
 	---@type Region
 	local anchor = row
@@ -39,11 +39,16 @@ local function FitLabel(row, text, full, short, color)
 	end
 	local count = row.Count:IsShown() and row.Count:GetStringWidth() or 0
 	local available = right - inset - left - count
-	local nameWidth = math.max(1, math.min(row.Label:GetUnboundedStringWidth(), available))
+	local nameSpace = available
+	if priority and short then
+		text:SetText(short)
+		nameSpace = math.max(1, available - text:GetUnboundedStringWidth() - 4)
+	end
+	local nameWidth = math.max(1, math.min(row.Label:GetUnboundedStringWidth(), nameSpace))
 	if row.Label:GetWidth() ~= nameWidth then
 		row.Label:SetWidth(nameWidth)
 	end
-	local remaining = available - nameWidth - 4
+	local remaining = available - nameWidth - 4 + 0.5
 	if not full or remaining <= 0 then
 		text:Hide()
 		return
@@ -125,7 +130,18 @@ local function DecorateRow(row, elementData)
 		return
 	end
 	local d = ns.Describe(recipeInfo, ns.SkillContext())
-	FitLabel(row, text, ns.FormatRow(d), d.chance and ns.FormatRow(d, true) or nil, ns.RowColor(d))
+	if ns.db.showRowPrices then
+		local amount = d.net
+		if ns.db.sortMode ~= "profit" and ns.db.rowCost == "skillup" and d.perSkillUp ~= nil then
+			amount = d.perSkillUp
+		end
+		local profit = amount ~= nil and ns.FormatRowProfit(d, amount) or "|cffaaaaaaN/A|r"
+		local chance = ns.db.showRowChance and d.chance and ns.FormatRow(d, true)
+		FitLabel(row, text, chance and (chance .. L[" · "] .. profit) or profit, profit, ns.RowColor(d), true)
+	else
+		local full = ns.FormatRow(d)
+		FitLabel(row, text, full, full, ns.RowColor(d), true)
+	end
 end
 
 -- Redraws the rows on screen from what they hold. A settings, price or profession change used to rebuild
@@ -447,6 +463,18 @@ local function BuildProvider(source, ctx)
 		end
 		key = key or BuffLevelKey
 	end
+	if ns.db.profitableOnly then
+		for _, list in ipairs({ learned, unlearned }) do
+			for index = #list, 1, -1 do
+				local net = ns.NetCost(list[index].recipeInfo.recipeID)
+				if not net or net >= 0 then
+					table.remove(list, index)
+				end
+			end
+		end
+		-- A flat provider is required even with default sorting, including when no recipes qualify.
+		key = key or function() return 0 end
+	end
 	SortRecipes(unlearned, unlearnedKey, ctx)
 	if key then
 		SortRecipes(learned, key, ctx)
@@ -585,6 +613,7 @@ local function AddFilterMenu(owner, rootDescription)
 	for _, toggle in ipairs({
 		{ "showUnlearned", L["List unlearned recipes"] },
 		{ "buffsOnly", L["Only buffs for your level"] },
+		{ "profitableOnly", L["Only profitable recipes"] },
 	}) do
 		local key = toggle[1]
 		rootDescription:CreateCheckbox(toggle[2], function()

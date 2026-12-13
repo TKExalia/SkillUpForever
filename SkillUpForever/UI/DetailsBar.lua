@@ -93,11 +93,54 @@ function ns.DetailsBarRoom(form, anchor, height)
 	return bottom - top >= height + BAR_GAP
 end
 
+-- The native crafting pane can also contain Auctionator's own two-line price display.
+-- Hide only its identifiable price strings while our comparison is visible.
+local profitPanel
+local hiddenPrices = {}
+local function RestorePrices()
+ for region, alpha in pairs(hiddenPrices) do region:SetAlpha(alpha) end
+ wipe(hiddenPrices)
+end
+local function HideNativePrices(parent, depth)
+ if depth > 4 or parent == profitPanel then return end
+ for _, region in ipairs({ parent:GetRegions() }) do
+  if region.GetText and region.GetAlpha and region.SetAlpha then
+   local text = region:GetText()
+   if type(text) == "string" then
+    local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local craft = _G.AUCTIONATOR_L_TO_CRAFT_COLON or "To Craft:"
+    local profit = _G.AUCTIONATOR_L_PROFIT_COLON or "Profit:"
+    local lower = plain:lower()
+    if lower:find(craft:lower(), 1, true) == 1 or lower:find(profit:lower(), 1, true) == 1 then
+     if hiddenPrices[region] == nil then hiddenPrices[region] = region:GetAlpha() end
+     region:SetAlpha(0)
+    end
+   end
+  end
+ end
+ for _, child in ipairs({ parent:GetChildren() }) do HideNativePrices(child, depth + 1) end
+end
+local function RefreshProfit()
+ if not profitPanel then return end
+ local form = frame.form
+ if not recipeID or not form:IsVisible() then
+  profitPanel:Hide()
+  RestorePrices()
+  return
+ end
+ local cost = ns.CraftCost(recipeID)
+ profitPanel.text:SetText(ns.CraftProfitText(recipeID, cost))
+ profitPanel:SetHeight(profitPanel.text:GetStringHeight() + 8)
+ profitPanel:Show()
+ HideNativePrices(form, 0)
+end
+
 local function Refresh()
 	if not frame then
 		return
 	end
 	local form = frame.form
+	RefreshProfit()
 	if waitingForLayout or not form:IsVisible() then
 		frame:Hide()
 		return
@@ -150,6 +193,15 @@ function ns.AttachDetailsBar()
 	details.bar:SetPoint("TOPLEFT", details, "TOPLEFT")
 	details:Hide()
 	frame = details
+ profitPanel = CreateFrame("Frame", nil, form)
+ profitPanel:SetPoint("BOTTOMLEFT", form, "BOTTOMLEFT", 8, 72)
+ profitPanel:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", -8, 72)
+ profitPanel:SetFrameLevel(form:GetFrameLevel() + 5)
+ profitPanel.text = profitPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+ profitPanel.text:SetPoint("TOPLEFT", profitPanel, "TOPLEFT", 0, -4)
+ profitPanel.text:SetPoint("TOPRIGHT", profitPanel, "TOPRIGHT", 0, -4)
+ profitPanel.text:SetJustifyH("LEFT")
+ profitPanel:Hide()
 	EventRegistry:RegisterCallback("ProfessionsRecipeListMixin.Event.OnRecipeSelected", OnRecipeSelected, details)
 	local function SyncSelection()
 		local info = form.GetRecipeInfo and form:GetRecipeInfo()
@@ -171,6 +223,8 @@ function ns.AttachDetailsBar()
 	form:HookScript("OnHide", function()
 		recipeID = nil
 		details:Hide()
+        profitPanel:Hide()
+        RestorePrices()
 	end)
 	form:HookScript("OnShow", RefreshAfterLayout)
 	ns.WhenEvent("TRADE_SKILL_SHOW", RefreshAfterLayout)
