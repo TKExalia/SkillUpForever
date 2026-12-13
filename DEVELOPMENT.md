@@ -26,3 +26,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v14
 - Add optional 100% skill-up row display, off by default, subordinate to showRowChance. Supplemental unlearned price rows also display chance when available. In-game verification pending.
+
+## DE v15
+- Reserve space for full row chance and profit before sizing recipe name; fall back to short value when fewer than 40 pixels remain for name. In-game truncation verification pending.
