@@ -100,6 +100,7 @@ ns.SORT_OPTIONS = {
 	{ "profit", L["Highest craft profit"] },
 }
 ns.UNLEARNED_SORT_OPTIONS = {
+	{ "profit", L["Profit per craft"] },
 	{ "skill", L["Skill range start"] },
 	{ "newest", L["Newest recipes first"] },
 }
