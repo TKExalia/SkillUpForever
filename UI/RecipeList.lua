@@ -472,12 +472,12 @@ local function BuildProvider(source, ctx)
 			unlearned[#unlearned + 1] = data
 		end
 	end
-	if ns.db.hideLowerUnlearned and ctx then
+	if ns.db.hideHigherUnlearned and ctx then
 		for index = #unlearned, 1, -1 do
 			local info = unlearned[index].recipeInfo
 			local entry = info.skillUpUnlearned
 			local thresholds = ns.RangeThresholds(ctx, info.recipeID, entry and entry.thresholds)
-			if thresholds and thresholds[1] and thresholds[1] < ctx.base then
+			if thresholds and thresholds[1] and thresholds[1] > ctx.base then
 				table.remove(unlearned, index)
 			end
 		end
@@ -512,7 +512,7 @@ local function BuildProvider(source, ctx)
 		return Flat(learned, unlearned)
 	end
 	-- Default order keeps the client's learned categories, with every unlearned recipe after them in its own order.
-	if #unlearned == 0 and not (ns.db.hideLowerUnlearned and ctx) then
+	if #unlearned == 0 and not (ns.db.hideHigherUnlearned and ctx) then
 		return nil
 	end
 	return BuildCategories(source, unlearned)
@@ -643,7 +643,7 @@ local function AddFilterMenu(owner, rootDescription)
 	rootDescription:CreateDivider()
 	for _, toggle in ipairs({
 		{ "showUnlearned", L["List unlearned recipes"] },
-		{ "hideLowerUnlearned", L["Hide unlearned recipes below current skill"] },
+		{ "hideHigherUnlearned", L["Hide unlearned recipes above current skill"] },
 		{ "buffsOnly", L["Only buffs for your level"] },
 		{ "profitableOnly", L["Only profitable recipes"] },
 	}) do
