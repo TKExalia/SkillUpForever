@@ -29,3 +29,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v15
 - Reserve space for full row chance and profit before sizing recipe name; fall back to short value when fewer than 40 pixels remain for name. In-game truncation verification pending.
+
+## DE v16
+- Add addon-owned settings shortcut at crafting page top right and Filter menu fallback, using existing combat-aware OpenSettings. Placement, texture and click behavior require in-game verification.
