@@ -44,3 +44,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v20
 - Supplemental unlearned recipes honor native Have Materials filter via reagent counts including bank; unknown schematics excluded when active. Existing search, skill-up and item-level filters retained. Client API and refresh verification pending.
+
+## DE v21
+- Add session-only passive protected-action event capture and copyable /skillup debug (alias /suf debug) report, with recent bank, bag and profession events. Event-handler stack is not necessarily original taint source. Client verification pending.
