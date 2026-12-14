@@ -1053,7 +1053,76 @@ local function Export()
 	end
 end
 
+
+-- Passive, session-only protected-action diagnostics. No hooks into secure UI.
+local debugLines, debugErrors = {}, {}
+local function DebugState()
+	local function shown(frame)
+		local ok, value = pcall(function() return frame and frame:IsShown() end)
+		if not ok then return "unknown" end
+		return value and "open" or "closed"
+	end
+	return "bank=" .. shown(_G.BankFrame) .. " professions=" .. shown(_G.ProfessionsFrame)
+end
+local function DebugAppend(list, line, limit)
+	list[#list + 1] = date("%H:%M:%S") .. " " .. line
+	if #list > limit then table.remove(list, 1) end
+end
+local debugFrame = CreateFrame("Frame")
+for _, event in ipairs({
+	"ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN",
+	"BANKFRAME_OPENED", "BANKFRAME_CLOSED", "TRADE_SKILL_SHOW",
+	"TRADE_SKILL_CLOSE", "TRADE_SKILL_LIST_UPDATE", "BAG_UPDATE_DELAYED",
+}) do
+	pcall(debugFrame.RegisterEvent, debugFrame, event)
+end
+debugFrame:SetScript("OnEvent", function(_, event, addon, action)
+	if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+		local ok, stack = pcall(debugstack, 2, 20, 10)
+		DebugAppend(debugErrors, event .. " " .. tostring(addon) .. " " .. tostring(action)
+			.. "\n" .. DebugState() .. "\nRecent events:\n" .. table.concat(debugLines, "\n")
+			.. "\nEvent handler stack:\n" .. (ok and stack or "unavailable"), 10)
+	else
+		DebugAppend(debugLines, event .. " " .. DebugState(), 40)
+	end
+end)
+local debugWindow
+local function ShowDebug()
+	if not debugWindow then
+		local frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+		frame:SetSize(700, 460)
+		frame:SetPoint("CENTER")
+		frame:SetFrameStrata("DIALOG")
+		frame:SetBackdrop({bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 24})
+		local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT")
+		close:SetScript("OnClick", function() frame:Hide() end)
+		local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		title:SetPoint("TOPLEFT", 18, -18)
+		title:SetText("SkillUp Forever diagnostics - Ctrl+A, Ctrl+C to copy")
+		local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
+		scroll:SetPoint("TOPLEFT", 18, -48)
+		scroll:SetPoint("BOTTOMRIGHT", -34, 18)
+		local edit = CreateFrame("EditBox", nil, scroll)
+		edit:SetMultiLine(true)
+		edit:SetAutoFocus(false)
+		edit:SetFontObject(ChatFontNormal)
+		edit:SetWidth(640)
+		edit:SetScript("OnEscapePressed", function() frame:Hide() end)
+		scroll:SetScrollChild(edit)
+		frame.edit = edit
+		debugWindow = frame
+	end
+	debugWindow:Show()
+	debugWindow.edit:SetText("SkillUp Forever DE v21\n" .. DebugState()
+		.. "\nBlocked actions:\n" .. (#debugErrors > 0 and table.concat(debugErrors, "\n\n") or "None captured")
+		.. "\n\nLatest events:\n" .. table.concat(debugLines, "\n"))
+	debugWindow.edit:SetFocus()
+	debugWindow.edit:HighlightText()
+end
+
 SLASH_SKILLUPFOREVER1 = "/skillup"
+SLASH_SKILLUPFOREVER2 = "/suf"
 
 -- The /skillup commands, in dispatch order. The shared report commands come first, as they did before the table,
 -- so the table order is also the order /skillup help prints. `arguments`, when set, lists the only values the command
@@ -1077,6 +1146,7 @@ end
 local BUG, FEATURE = "bug", "feature"
 ---@type SkillUpSlashCommand[]
 ns.SlashCommands = {
+	{ word = "debug", handler = ShowDebug, help = "/skillup debug - copy protected-action diagnostics" },
 	{
 		word = "report",
 		handler = ReportCommand,
