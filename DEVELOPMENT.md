@@ -47,3 +47,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v21
 - Add session-only passive protected-action event capture and copyable /skillup debug (alias /suf debug) report, with recent bank, bag and profession events. Event-handler stack is not necessarily original taint source. Client verification pending.
+
+## DE v22
+- Add opt-in native recipe list isolation mode (/suf banksafe on|off; reload after changing). Skips custom provider replacement while retaining row decoration and price calculations. Diagnostic report includes mode. This isolates the documented upstream ItemContextChanged taint path, not a confirmed fix. Client testing pending.
