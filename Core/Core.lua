@@ -26,6 +26,7 @@ end
 
 ---@type SkillUpDefaults
 local DEFAULTS = {
+	bankSafeList = false, -- diagnostic isolation of native provider replacement
 	includeWorkingOvertime = false, -- how the server applies the talent's bonus is not confirmed (#741)
 	workingOvertimeOffSeen = false, -- the estimate's off default has reached this player once (#741)
 	showRowText = true,
@@ -1114,7 +1115,7 @@ local function ShowDebug()
 		debugWindow = frame
 	end
 	debugWindow:Show()
-	debugWindow.edit:SetText("SkillUp Forever DE v21\n" .. DebugState()
+	debugWindow.edit:SetText("SkillUp Forever DE v22\nNative list mode: " .. tostring(ns.db and ns.db.bankSafeList) .. "\n" .. DebugState()
 		.. "\nBlocked actions:\n" .. (#debugErrors > 0 and table.concat(debugErrors, "\n\n") or "None captured")
 		.. "\n\nLatest events:\n" .. table.concat(debugLines, "\n"))
 	debugWindow.edit:SetFocus()
@@ -1146,6 +1147,11 @@ end
 local BUG, FEATURE = "bug", "feature"
 ---@type SkillUpSlashCommand[]
 ns.SlashCommands = {
+	{ word = "banksafe", handler = function(_, argument)
+		if argument ~= "on" and argument ~= "off" then ns.Print("Usage: /suf banksafe on|off"); return end
+		ns.SetOption("bankSafeList", argument == "on")
+		ns.Print("Native list mode " .. argument .. ". Reload before testing.")
+	end, help = "/suf banksafe on|off - isolate recipe list taint; reload afterwards" },
 	{ word = "debug", handler = ShowDebug, help = "/skillup debug - copy protected-action diagnostics" },
 	{
 		word = "report",
