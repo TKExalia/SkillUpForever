@@ -587,6 +587,7 @@ end
 -- recipe_preview_input_scenario proves the block.
 ---@return boolean
 local function MayReorder()
+	if ns.db.bankSafeList then return false end
 	return not (C_TradeSkillUI.IsTradeSkillLinked() or C_TradeSkillUI.IsTradeSkillGuild() or ns.GamepadUI())
 end
 
