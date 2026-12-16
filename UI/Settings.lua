@@ -111,6 +111,7 @@ function ns.RegisterSettings()
 	end
 
 	Section(L["Recipe rows"], function(rows)
+		Checkbox(rows, "bankSafeList", "Native recipe list (taint diagnostic)", "Disable custom recipe ordering, filtering and supplemental recipes. Reload after changing. Row prices remain available.")
 		Checkbox(
 			rows,
 			"includeWorkingOvertime",
