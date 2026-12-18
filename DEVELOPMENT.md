@@ -50,3 +50,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v22
 - Add opt-in native recipe list isolation mode (/suf banksafe on|off; reload after changing). Skips custom provider replacement while retaining row decoration and price calculations. Diagnostic report includes mode. This isolates the documented upstream ItemContextChanged taint path, not a confirmed fix. Client testing pending.
+
+## DE v23
+- Unlearned recipe preview offers Search recipe at the auction house when a source item ID is known. Uses existing Auctionator exact search or native search-box setter; never buys. Learned reagent search unchanged. In-game testing pending.
