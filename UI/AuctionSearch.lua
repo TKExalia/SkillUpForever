@@ -194,6 +194,27 @@ function ns.SearchReagents(recipeID, count)
 end
 
 -- A closed auction house starts the next visit's round from the first reagent.
+function ns.SearchRecipeItem(itemID)
+ if not (AuctionHouseFrame and AuctionHouseFrame:IsShown()) then return end
+ local name = C_Item.GetItemNameByID(itemID)
+ if not name then
+  ns.RequestItemData(itemID)
+  ns.Print("Recipe name is loading; search again in a moment.")
+  return
+ end
+ local short = { { itemID = itemID, count = 1 } }
+ local api = SearchAPI()
+ if api then
+  local ok, submitted = ns.core.SafeCall("auction house recipe search", function()
+   return SubmitSearch(api, short)
+  end)
+  if ok and submitted then return end
+ end
+ if not AuctionHouseFrame:SetSearchText(name) then
+  ns.Print("Open the auction house Buy tab, then search again.")
+ end
+end
+
 local function ForgetRound()
 	nextKey, nextIndex = nil, 1
 end
