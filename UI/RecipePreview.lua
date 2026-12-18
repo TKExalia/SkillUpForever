@@ -352,6 +352,8 @@ local function Refresh()
 
 	local source = ctx and ns.LearnSource(ctx, recipeID)
 	local learn = source and ns.LearnSourceText(source)
+ preview.SearchRecipe:SetShown(source ~= nil and source.itemID ~= nil and AuctionHouseFrame ~= nil and AuctionHouseFrame:IsShown())
+ preview.SearchRecipe.itemID = source and source.itemID
 	if not learn and C_TradeSkillUI.GetRecipeSourceText then
 		learn = ns.Readable(C_TradeSkillUI.GetRecipeSourceText(recipeID))
 	end
@@ -439,6 +441,15 @@ local function CreatePreview(page)
 	close:SetText(L["Close"])
 	close:SetWidth(math.max(close:GetTextWidth() + 32, create and ns.Readable(create:GetWidth()) or 80))
 	close:SetScript("OnClick", ns.CloseRecipePreview)
+ local search = CreateFrame("Button", nil, panel, "SharedButtonSmallTemplate")
+ search:SetPoint("RIGHT", close, "LEFT", -8, 0)
+ search:SetText("Search recipe")
+ search:SetSize(search:GetTextWidth() + 32, 22)
+ search:SetScript("OnClick", function(self)
+  if self.itemID then ns.SearchRecipeItem(self.itemID) end
+ end)
+ panel.SearchRecipe = search
+ search:Hide()
 
 	-- Ellesmere's public skinning API applies the same button styling it uses for the Create controls.
 	local ellesmere = _G.EllesmereUI --[[@as SkillUpPreviewEllesmereUI?]]
@@ -651,6 +662,9 @@ function ns.AttachRecipePreview(page)
 		end
 	end)
 	ns.WhenStale("recipePreview", Refresh)
+ for _, event in ipairs({"AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED"}) do
+  ns.WhenEvent(event, function() C_Timer.After(0, Refresh) end)
+ end
 	ScrollUtil.AddReleasedFrameCallback(page.RecipeList.ScrollBox, function(_, row)
 		Bind(row)
 	end, ns)
