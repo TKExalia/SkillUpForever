@@ -1904,6 +1904,8 @@ function ns.BestCraftSale(values, mode)
   or mode == "noauction" and { "vendor", "disenchant" }
   or mode == "highest_salvager" and { "vendor", "auction", "disenchant", "salvager" }
   or mode == "noauction_salvager" and { "vendor", "disenchant", "salvager" }
+  -- Normal DE wins ties, even when the Salvager-only option is selected.
+  or mode == "salvager" and { "disenchant", "salvager" }
   or mode == "sale" and { "vendor", "sale" } or { mode }
  for _, key in ipairs(keys) do
   local v = values[key]

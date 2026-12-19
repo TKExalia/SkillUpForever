@@ -77,3 +77,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v30
 - Use one-character resale markers: S for disenchant with Salvager, R for regional sale average. Normal disenchant remains D. Valuation logic and stored settings are unchanged.
+
+## DE v31
+- Prefer the normal disenchant source (D) when normal and Salvager estimated values tie, including the Salvager-only selection. S marks only a higher estimated value. No formula or settings changes.

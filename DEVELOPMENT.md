@@ -79,3 +79,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v30
 - Change display-only resale suffixes from DS to S (Salvager) and S to R (regional sale). Preserve V/A/D and all valuation modes and settings. Verify the new markers on profession rows in-game.
+
+## DE v31
+- Normal DE wins an equal-copper tie with Salvager in all resale modes. Test shard-only, crystal-only, and rounded equal estimates alongside boosted outcomes; in-game verification pending. Vendor/auction tie priorities remain unchanged.

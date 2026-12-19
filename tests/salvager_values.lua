@@ -1,6 +1,6 @@
 -- Run from the repository root: lua tests/salvager_values.lua
 local ns = { settings = { priceSource = "auctionator", craftValue = "highest" }, Readable = function(v) return v end }
-local prices = { [10940] = 100, [10938] = 300, [10978] = 1000, [90001] = 200, [90002] = 500, [90003] = 150 }
+local prices = { [10940] = 100, [10938] = 300, [10978] = 1000, [20725] = 2000, [11083] = 1, [90001] = 200, [90002] = 500, [90003] = 150 }
 Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return prices[id] end } } }
 C_Item = { GetItemInfo = function(id) return "Item " .. id, nil, 2, 20, nil, nil, nil, nil, nil, nil, 125, 4 end }
 local function result(id, probability, min, max)
@@ -10,6 +10,8 @@ local outcomes = {
     [90001] = { result(10940, 75, 2, 3), result(10938, 20, 1, 2), result(10978, 5, 1, 1) },
     [90002] = { result(10978, 100, 1, 1) },
     [90003] = { result(16204, 100, 1, 2) },
+    [90005] = { result(20725, 100, 1, 1) },
+    [90006] = { result(11083, 100, 1, 1) },
 }
 DisenchantBuddy = {
     API = { v1 = { GetDisenchantResults = function(_, id) return outcomes[id] end } },
@@ -36,6 +38,16 @@ assert(ns.DisenchantBuddySalvagerValue(90001) == 395)
 local shards = ns.CraftSaleValues(90002)
 assert(shards.disenchant.copper == 950 and shards.salvager.copper == 950)
 assert(ns.DisenchantBuddySalvagerValue(90002) == nil)
+for _, id in ipairs({90002, 90005}) do
+    for _, mode in ipairs({"salvager", "highest_salvager", "noauction_salvager"}) do
+        local equal = ns.CraftSaleValues(id, mode)
+        assert(equal.disenchant.copper == equal.salvager.copper)
+        assert(ns.BestCraftSale(equal, mode).source == "disenchant")
+    end
+end
+local roundedTie = ns.CraftSaleValues(90006, "salvager")
+assert(roundedTie.disenchant.copper == 1 and roundedTie.salvager.copper == 1)
+assert(ns.BestCraftSale(roundedTie, "salvager").source == "disenchant")
 local missing = ns.CraftSaleValues(90003)
 assert(missing.disenchant == nil and missing.salvager == nil and missing.disenchantReason and missing.salvagerReason)
 assert(ns.DisenchantBuddySalvagerValue(90003) == nil)
