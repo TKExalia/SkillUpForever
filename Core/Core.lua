@@ -215,6 +215,64 @@ function ns.StepDropdownUnderGamepad(dropdown)
 	end
 end
 
+-- Validate the character's preferences as well as the legacy account template.
+local function NormalizePreferenceValues(loaded)
+	if not (loaded.windowScale >= 80 and loaded.windowScale <= 150) then
+		loaded.windowScale = DEFAULTS.windowScale
+	end
+	-- A choice the menu no longer offers (or a typo) goes back to its default.
+	for key, options in pairs({
+		priceSource = ns.PRICE_SOURCE_OPTIONS,
+		craftValue = ns.CRAFT_VALUE_OPTIONS,
+		sortMode = ns.SORT_OPTIONS,
+		unlearnedSortMode = ns.UNLEARNED_SORT_OPTIONS,
+		reagentTooltip = ns.REAGENT_TOOLTIP_OPTIONS,
+		recipeTooltip = ns.RECIPE_TOOLTIP_OPTIONS,
+		rowCost = ns.ROW_COST_OPTIONS,
+	}) do
+		local valid = false
+		for _, option in ipairs(options) do
+			valid = valid or option[1] == loaded[key]
+		end
+		if not valid then
+			loaded[key] = DEFAULTS[key]
+		end
+	end
+end
+
+-- Only preferences are migrated into the native character SavedVariables file.
+-- Account-wide observations and tables already keyed by character remain where they were.
+local function LoadCharacterSettings(legacy)
+	local settings = type(SkillUpForeverCharacterDB) == "table" and SkillUpForeverCharacterDB or {}
+	local migrated = settings.migratedFromAccount == true
+	for key, value in pairs(DEFAULTS) do
+		if type(value) ~= "table" or key == "routeTargets" or key == "trackedProfessions" then
+			if type(settings[key]) ~= type(value) then
+				local source
+				-- Preserve false settings on the first load, too.
+				if not migrated then
+					source = legacy[key]
+				end
+				if type(value) == "table" then
+					local copy = {}
+					for entry, item in pairs(type(source) == "table" and source or {}) do
+						copy[entry] = item
+					end
+					settings[key] = copy
+				elseif type(source) == type(value) then
+					settings[key] = source
+				else
+					settings[key] = value
+				end
+			end
+		end
+	end
+	NormalizePreferenceValues(settings)
+	settings.migratedFromAccount = true
+	SkillUpForeverCharacterDB = settings
+	ns.settings = settings
+end
+
 -- Forever's SavedVariables often fail to load (forever-bugs#34), so defaults
 -- are always the base and whatever did load is merged over them.
 local function LoadDB()
@@ -283,9 +341,6 @@ local function LoadDB()
 			loaded[key] = type(value) == "table" and {} or value
 		end
 	end
-	if not (loaded.windowScale >= 80 and loaded.windowScale <= 150) then
-		loaded.windowScale = DEFAULTS.windowScale
-	end
 	-- A vendor saved before builds were recorded is stamped with the build that upgrades it, so it is
 	-- used for two more builds and then stops being named.
 	local build = ns.ClientBuild()
@@ -310,24 +365,7 @@ local function LoadDB()
 			end
 		end
 	end
-	-- A choice the menu no longer offers (or a typo) goes back to its default.
-	for key, options in pairs({
-		priceSource = ns.PRICE_SOURCE_OPTIONS,
-		craftValue = ns.CRAFT_VALUE_OPTIONS,
-		sortMode = ns.SORT_OPTIONS,
-		unlearnedSortMode = ns.UNLEARNED_SORT_OPTIONS,
-		reagentTooltip = ns.REAGENT_TOOLTIP_OPTIONS,
-		recipeTooltip = ns.RECIPE_TOOLTIP_OPTIONS,
-		rowCost = ns.ROW_COST_OPTIONS,
-	}) do
-		local valid = false
-		for _, option in ipairs(options) do
-			valid = valid or option[1] == loaded[key]
-		end
-		if not valid then
-			loaded[key] = DEFAULTS[key]
-		end
-	end
+	NormalizePreferenceValues(loaded)
 	-- Discard invalid trainer rows and shown skills, including old zero requirements that planned
 	-- learning at once. When the window showed no skill, use the current bundled requirement and keep the fee and level.
 	for skillLine, recipes in pairs(loaded.trainer) do
@@ -388,6 +426,7 @@ local function LoadDB()
 	loaded.peerStats = nil
 	loaded.statsShare = nil
 	ns.db = loaded
+	LoadCharacterSettings(loaded)
 end
 
 -- Working Overtime, Legacy node 110290 (talent 1225451): the client data gives 4 per rank (curve 97508). A log of
@@ -432,13 +471,13 @@ local function ReadChanceEstimate()
 	if not (ns.Model and ns.Model.SetChanceBonus) then
 		return false
 	end
-	local bonus = ns.db.includeWorkingOvertime and ns.workingOvertimeRank * WORKING_OVERTIME_PER_RANK or 0
+	local bonus = ns.settings.includeWorkingOvertime and ns.workingOvertimeRank * WORKING_OVERTIME_PER_RANK or 0
 	return ns.Model.SetChanceBonus(bonus)
 end
 
 ---@param enabled boolean
 function ns.SetIncludeWorkingOvertime(enabled)
-	ns.db.includeWorkingOvertime = enabled == true
+	ns.settings.includeWorkingOvertime = enabled == true
 	if ReadChanceEstimate() then
 		ns.Changed("talents")
 	end
@@ -449,12 +488,12 @@ end
 -- headline, has no WHATS_NEW_VERSION of its own, so it stays quiet like the same version.
 function ns.AnnounceUpdate()
 	local version = C_AddOns.GetAddOnMetadata(addonName, "Version")
-	if not (ns.db and version) or version:match("^@.+@$") then
+	if not (ns.settings and version) or version:match("^@.+@$") then
 		return
 	end
-	local last = ns.db.lastVersion
-	ns.db.lastVersion = version
-	if ns.db.whatsNew and last ~= "" and last ~= version and version == ns.WHATS_NEW_VERSION then
+	local last = ns.settings.lastVersion
+	ns.settings.lastVersion = version
+	if ns.settings.whatsNew and last ~= "" and last ~= version and version == ns.WHATS_NEW_VERSION then
 		ns.Print(string.format(L["updated to %s. %s"], version, ns.WHATS_NEW))
 	end
 end
@@ -909,21 +948,21 @@ function ns.FormatRow(d, chanceOnly)
 		return tostring(d.thresholds[1])
 	end
 	local chance = string.format("%d%%", math.floor(d.chance * 100 + 0.5))
-	local showChance = ns.db.showRowChance and (ns.db.showRowChance100 or chance ~= "100%")
+	local showChance = ns.settings.showRowChance and (ns.settings.showRowChance100 or chance ~= "100%")
 	if chanceOnly then
 		return showChance and chance or nil
 	end
 	local parts = {}
-	if ns.db.showSkill then
+	if ns.settings.showSkill then
 		parts[#parts + 1] = tostring(d.thresholds[1])
 	end
 	if showChance then
 		parts[#parts + 1] = chance
 	end
 	-- A negative amount is a profit, a positive one a cost.
-	local mode = ns.db.rowCost
+	local mode = ns.settings.rowCost
 	local amount = mode == "craft" and d.net or mode == "skillup" and d.perSkillUp or nil
-	if ns.db.showRowPrices and amount then
+	if ns.settings.showRowPrices and amount then
 		parts[#parts + 1] = ns.FormatRowProfit(d, amount)
 	end
 	return table.concat(parts, L[" · "])
@@ -1115,7 +1154,7 @@ local function ShowDebug()
 		debugWindow = frame
 	end
 	debugWindow:Show()
-	debugWindow.edit:SetText("SkillUp Forever DE v22\nNative list mode: " .. tostring(ns.db and ns.db.bankSafeList) .. "\n" .. DebugState()
+	debugWindow.edit:SetText("SkillUp Forever DE v24\nNative list mode: " .. tostring(ns.settings and ns.settings.bankSafeList) .. "\n" .. DebugState()
 		.. "\nBlocked actions:\n" .. (#debugErrors > 0 and table.concat(debugErrors, "\n\n") or "None captured")
 		.. "\n\nLatest events:\n" .. table.concat(debugLines, "\n"))
 	debugWindow.edit:SetFocus()

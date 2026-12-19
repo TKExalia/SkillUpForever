@@ -31,11 +31,11 @@ end
 ---@param target SkillUpCategory
 local function Register(target, key, varType, name)
 	local setting =
-		Settings.RegisterAddOnSetting(target, "SkillUpForever_" .. key, key, ns.db, varType, name, ns.DEFAULTS[key])
+		Settings.RegisterAddOnSetting(target, "SkillUpForever_" .. key, key, ns.settings, varType, name, ns.DEFAULTS[key])
 	ownedSettings[#ownedSettings + 1] = setting
 	setting:SetValueChangedCallback(function()
 		if key == "includeWorkingOvertime" then
-			ns.SetIncludeWorkingOvertime(ns.db.includeWorkingOvertime)
+			ns.SetIncludeWorkingOvertime(ns.settings.includeWorkingOvertime)
 		elseif key == "auctionShoppingLists" then
 			ns.SyncAuctionShoppingLists()
 			ns.Changed("settings")
@@ -252,12 +252,12 @@ function ns.RegisterSettings()
 			L["Restock visit cost"],
 			ns.DEFAULTS.restockCost,
 			function()
-				return ns.db.restockCost or 0
+				return ns.settings.restockCost or 0
 			end,
 			function(value)
 				local copper = math.max(0, math.floor(tonumber(value) or 0))
-				if ns.db.restockCost ~= copper then
-					ns.db.restockCost = copper
+				if ns.settings.restockCost ~= copper then
+					ns.settings.restockCost = copper
 					ns.Changed("settings")
 				end
 			end

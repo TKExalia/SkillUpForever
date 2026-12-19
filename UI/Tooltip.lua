@@ -423,7 +423,7 @@ local function AddCost(tooltip, recipeID, d)
 	local function AddSaleValue(label, value)
 		comparedSale = true
 		local net = d.cost - value.copper
-		local per = ns.db.rowCost == "skillup" and d.chance and ns.Model.CostPerSkillUp(net, d.chance)
+		local per = ns.settings.rowCost == "skillup" and d.chance and ns.Model.CostPerSkillUp(net, d.chance)
 		local detail
 		if per then
 			detail = string.format(L["%s profit per skill-up"], ns.FormatSigned(math.abs(per), per < 0))
@@ -529,7 +529,7 @@ end
 ---@param data SkillUpRecipeNodeData
 function ns.ShowRecipeTooltip(_, row, data)
 	local info = data.recipeInfo
-	if not ns.db.showTooltip or not info then
+	if not ns.settings.showTooltip or not info then
 		return
 	end
 	local recipeInfo = Professions.GetHighestLearnedRecipe(info) or info
@@ -537,7 +537,7 @@ function ns.ShowRecipeTooltip(_, row, data)
 	local d = ns.Describe(recipeInfo, ctx)
 
 	local learn = recipeInfo.learned == false and ctx and ns.LearnSource(ctx, recipeInfo.recipeID) or nil
-	local where = ns.db.recipeTooltip
+	local where = ns.settings.recipeTooltip
 	local anchor = where == "cursor" and "ANCHOR_CURSOR" or where == "row" and "ANCHOR_RIGHT" or "ANCHOR_NONE"
 	-- Blizzard can display a truncated name for this row before sending RecipeListOnEnter.
 	---@type Region?
@@ -684,7 +684,7 @@ end
 ---@param itemID integer
 ---@return SkillUpTooltipLine[]
 local function PatternProfitLines(itemID)
-	if ns.db.craftValue == "none" or not ns.RecipeScrolls then
+	if ns.settings.craftValue == "none" or not ns.RecipeScrolls then
 		return {}
 	end
 	local recipeIDs = RecipesTaughtBy(itemID)
@@ -1054,7 +1054,7 @@ local function ItemLines(itemID, mode, shifted)
 		lines[#lines + 1] = line
 	end
 	-- Drawn from the route index and the bags when the tooltip is set, never baked into this item's cache.
-	if ns.db.showTooltipRoute then
+	if ns.settings.showTooltipRoute then
 		lines[#lines + 1] = RouteLine(itemID)
 	end
 	if mode == "route" then
@@ -1085,7 +1085,7 @@ local function AddUses(tooltip, data)
 	if issecretvalue and issecretvalue(itemID) then
 		return
 	end
-	local mode = ns.db.reagentTooltip
+	local mode = ns.settings.reagentTooltip
 	if not itemID then
 		return
 	end
@@ -1094,7 +1094,7 @@ local function AddUses(tooltip, data)
 	end
 	local shifted = mode == "route" and IsShiftKeyDown()
 	local lines = ItemLines(itemID, mode, shifted)
-	local craftPrice = ns.db.craftedItemTooltip and CraftedItemPrice(itemID) or nil
+	local craftPrice = ns.settings.craftedItemTooltip and CraftedItemPrice(itemID) or nil
 	local index = RouteNeedsIndex()
 	local last = drawn[tooltip]
 	if
@@ -1178,7 +1178,7 @@ end
 ---@param tooltip GameTooltip
 ---@param data TooltipData
 local function AddNodeSkill(tooltip, data)
-	if not ns.Usable(tooltip) or not ns.db.gatherTooltip then
+	if not ns.Usable(tooltip) or not ns.settings.gatherTooltip then
 		return
 	end
 	-- The object's GUID carries its gameobject entry in every client language (#826).
@@ -1221,7 +1221,7 @@ end
 ---@param tooltip GameTooltip
 ---@param data TooltipData
 local function AddCorpseSkill(tooltip, data)
-	if not ns.Usable(tooltip) or not ns.db.gatherTooltip then
+	if not ns.Usable(tooltip) or not ns.settings.gatherTooltip then
 		return
 	end
 	local skillLine

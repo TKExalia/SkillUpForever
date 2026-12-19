@@ -38,7 +38,7 @@ end
 -- The report's SkillUp lines.
 ---@return string[]
 function ns.ReportLines()
-	local db = ns.db
+	local db = ns.settings
 	local lines = {
 		("Settings: crafts count %s, gathered %s, auction only %s, reagent tooltips %s, sort %s"):format(
 			db.craftValue,

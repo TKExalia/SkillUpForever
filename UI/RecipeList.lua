@@ -121,12 +121,12 @@ local function DecorateRow(row, elementData)
 	-- A recipe SkillUp added sits under the Unlearned divider, which already says it is not learned: its text is
 	-- where and at what skill it is learned, grey like the names Blizzard greys.
 	if entry then
-		if not ns.db.showRowText then
+		if not ns.settings.showRowText then
 			text:Hide()
-		elseif ns.db.showRowPrices then
+		elseif ns.settings.showRowPrices then
 			local d = ns.Describe(recipeInfo, ns.SkillContext())
 			local amount = d.net
-			if ns.db.unlearnedSortMode == "cost" then
+			if ns.settings.unlearnedSortMode == "cost" then
 				amount = d.perSkillUp
 			end
 			local profit = amount ~= nil and ns.FormatRowProfit(d, amount) or "|cffaaaaaaN/A|r"
@@ -143,20 +143,20 @@ local function DecorateRow(row, elementData)
 		return
 	end
 	row:EnableMouse(true)
-	if not ns.db.showRowText then
+	if not ns.settings.showRowText then
 		text:Hide()
 		return
 	end
 	local d = ns.Describe(recipeInfo, ns.SkillContext())
-	if ns.db.showRowPrices then
+	if ns.settings.showRowPrices then
 		local amount = d.net
-		if not info.learned and ns.db.unlearnedSortMode == "cost" then
+		if not info.learned and ns.settings.unlearnedSortMode == "cost" then
 			amount = d.perSkillUp
-		elseif (info.learned and ns.db.sortMode or ns.db.unlearnedSortMode) ~= "profit" and ns.db.rowCost == "skillup" and d.perSkillUp ~= nil then
+		elseif (info.learned and ns.settings.sortMode or ns.settings.unlearnedSortMode) ~= "profit" and ns.settings.rowCost == "skillup" and d.perSkillUp ~= nil then
 			amount = d.perSkillUp
 		end
 		local profit = amount ~= nil and ns.FormatRowProfit(d, amount) or "|cffaaaaaaN/A|r"
-		local chance = ns.db.showRowChance and d.chance and ns.FormatRow(d, true)
+		local chance = ns.settings.showRowChance and d.chance and ns.FormatRow(d, true)
 		FitLabel(row, text, chance and (chance .. L[" · "] .. profit) or profit, profit, ns.RowColor(d), true)
 	else
 		local full = ns.FormatRow(d)
@@ -397,7 +397,7 @@ end
 -- keeps its full list (#1118).
 ---@return boolean
 local function BuffFilter()
-	if not ns.db.buffsOnly then
+	if not ns.settings.buffsOnly then
 		return false
 	end
 	local base = C_TradeSkillUI.GetBaseProfessionInfo()
@@ -479,17 +479,17 @@ end
 local function BuildProvider(source, ctx)
 	pendingLevels = {}
 	local buffs = BuffFilter()
-	local key = SORT_KEYS[ns.db.sortMode]
-	local unlearnedKey = SORT_KEYS[ns.db.unlearnedSortMode] or SORT_KEYS.skill
+	local key = SORT_KEYS[ns.settings.sortMode]
+	local unlearnedKey = SORT_KEYS[ns.settings.unlearnedSortMode] or SORT_KEYS.skill
 	local learned, unlearned, seen = {}, {}, {}
 	CollectRecipes(source:GetRootNode(), learned, unlearned, seen)
 	-- What the client lists unlearned stays, and the bundle's only with the setting on.
-	if ns.db.showUnlearned and ctx then
+	if ns.settings.showUnlearned and ctx then
 		for _, data in ipairs(UnlearnedMissing(seen, ctx)) do
 			unlearned[#unlearned + 1] = data
 		end
 	end
-	if ns.db.hideHigherUnlearned and ctx then
+	if ns.settings.hideHigherUnlearned and ctx then
 		for index = #unlearned, 1, -1 do
 			local info = unlearned[index].recipeInfo
 			local entry = info.skillUpUnlearned
@@ -511,7 +511,7 @@ local function BuildProvider(source, ctx)
 		end
 		key = key or BuffLevelKey
 	end
-	if ns.db.profitableOnly then
+	if ns.settings.profitableOnly then
 		for _, list in ipairs({ learned, unlearned }) do
 			for index = #list, 1, -1 do
 				local net = ns.NetCost(list[index].recipeInfo.recipeID)
@@ -529,7 +529,7 @@ local function BuildProvider(source, ctx)
 		return Flat(learned, unlearned)
 	end
 	-- Default order keeps the client's learned categories, with every unlearned recipe after them in its own order.
-	if #unlearned == 0 and not (ns.db.hideHigherUnlearned and ctx) then
+	if #unlearned == 0 and not (ns.settings.hideHigherUnlearned and ctx) then
 		return nil
 	end
 	return BuildCategories(source, unlearned)
@@ -587,13 +587,13 @@ end
 -- recipe_preview_input_scenario proves the block.
 ---@return boolean
 local function MayReorder()
-	if ns.db.bankSafeList then return false end
+	if ns.settings.bankSafeList then return false end
 	return not (C_TradeSkillUI.IsTradeSkillLinked() or C_TradeSkillUI.IsTradeSkillGuild() or ns.GamepadUI())
 end
 
 ---@param err unknown
 local function ReportBuildFailure(err)
-	if ns.db.sortMode ~= "blizzard" then
+	if ns.settings.sortMode ~= "blizzard" then
 		ns.SetOption("sortMode", "blizzard")
 		ns.Print(string.format(L["sorting failed and has been turned off: %s"], tostring(err)))
 	elseif not warned then
@@ -667,9 +667,9 @@ local function AddFilterMenu(owner, rootDescription)
 	}) do
 		local key = toggle[1]
 		rootDescription:CreateCheckbox(toggle[2], function()
-			return ns.db[key] == true
+			return ns.settings[key] == true
 		end, function()
-			ns.SetOption(key, not ns.db[key])
+			ns.SetOption(key, not ns.settings[key])
 			return MenuResponse.Refresh
 		end)
 	end
@@ -679,7 +679,7 @@ local function AddFilterMenu(owner, rootDescription)
 	rootDescription:CreateTitle(L["Sort recipes"])
 	for _, option in ipairs(ns.SORT_OPTIONS) do -- menu-scroll-ok: SORT_OPTIONS is six fixed sort modes
 		rootDescription:CreateRadio(option[2], function(mode)
-			return ns.db.sortMode == mode
+			return ns.settings.sortMode == mode
 		end, function(mode)
 			ns.SetOption("sortMode", mode)
 			return MenuResponse.Refresh
@@ -688,7 +688,7 @@ local function AddFilterMenu(owner, rootDescription)
 	local unlearned = rootDescription:CreateButton(L["Unlearned recipe order"])
 	for _, option in ipairs(ns.UNLEARNED_SORT_OPTIONS) do -- menu-scroll-ok: two fixed orders
 		unlearned:CreateRadio(option[2], function(mode)
-			return ns.db.unlearnedSortMode == mode
+			return ns.settings.unlearnedSortMode == mode
 		end, function(mode)
 			ns.SetOption("unlearnedSortMode", mode)
 			return MenuResponse.Refresh

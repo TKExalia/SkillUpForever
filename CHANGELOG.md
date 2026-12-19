@@ -53,3 +53,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v23
 - Unlearned recipe preview offers Search recipe at the auction house when a source item ID is known. Uses existing Auctionator exact search or native search-box setter; never buys. Learned reagent search unchanged. In-game testing pending.
+
+## DE v24
+- Save SkillUp preferences, route targets and tracked professions per character using native character SavedVariables. Each character copies the old account preferences on first load; subsequent changes are isolated. Account observations, existing character-keyed recipe/route data and shared ForeverCore tracker layout remain intact. Fully restart the client after updating the TOC; in-game verification pending.

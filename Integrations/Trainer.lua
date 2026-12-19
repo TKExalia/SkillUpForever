@@ -420,7 +420,7 @@ local function RefreshTrainer()
 			-- A trainer for a profession with a route still ahead starts tracking it on its own.
 			ns.AutoTrack(TrainerSkillLine(services))
 		end
-		state = ns.db.showTrainer and services and BuildState(services) or nil
+		state = ns.settings.showTrainer and services and BuildState(services) or nil
 		DecorateAll()
 	end)
 end

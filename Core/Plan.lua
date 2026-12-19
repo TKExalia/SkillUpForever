@@ -186,7 +186,7 @@ end
 ---@param profession SkillUpContext
 ---@return number
 local function RouteTarget(profession)
-	local saved = ns.db.routeTargets[profession.skillLine]
+	local saved = ns.settings.routeTargets[profession.skillLine]
 	local ceiling = RankCeiling(profession)
 	return math.min(saved and saved > profession.base and saved or profession.base + 25, ceiling)
 end
@@ -482,7 +482,7 @@ local function Snapshot(profession, target, known)
 			recipes[#recipes + 1] = recipe
 		end
 	end
-	snapshot.restockCost = ns.db and ns.db.restockCost or 0
+	snapshot.restockCost = ns.db and ns.settings.restockCost or 0
 	return snapshot
 end
 
@@ -1429,7 +1429,7 @@ local function Finish(profession, target, route)
 		end
 		local budgets
 		budgets, completion =
-			ns.Model.BudgetSegments(route.segments, ns.Model.ROUTE_CONFIDENCE, ns.db and ns.db.restockCost or 0)
+			ns.Model.BudgetSegments(route.segments, ns.Model.ROUTE_CONFIDENCE, ns.db and ns.settings.restockCost or 0)
 		for index, segment in ipairs(route.segments) do
 			segment.crafts = budgets[index]
 		end
@@ -1518,7 +1518,7 @@ end
 ---@param value number
 ---@return boolean
 function ns.TargetChanged(skillLine, value)
-	return ns.db.routeTargets[skillLine] ~= value
+	return ns.settings.routeTargets[skillLine] ~= value
 end
 
 -- Planning with training re-plans once per candidate, so plans are kept until
@@ -1965,7 +1965,7 @@ local function Intent(profession)
 	-- The collect mode prices gathered reagents differently (#190), and player level changes usable buffs (#357).
 	return table.concat({
 		profession.modifier,
-		ns.db.routeTargets[profession.skillLine] or "",
+		ns.settings.routeTargets[profession.skillLine] or "",
 		ns.CollectMode(),
 		UnitLevel("player") or 0,
 	}, ":")

@@ -1222,7 +1222,7 @@ local function CommitTarget(editBox)
 		if not ns.TargetChanged(selected, value) then
 			return
 		end
-		ns.db.routeTargets[selected] = value
+		ns.settings.routeTargets[selected] = value
 		ns.Changed("target")
 	else
 		RefreshRoute()
@@ -1416,7 +1416,7 @@ local function CreateButtons()
 			-- luacheck: push no max line length
 			GameTooltip_AddNormalLine(
 				tooltip,
-				(ns.db.valueGathered or ns.db.auctionOnly)
+				(ns.settings.valueGathered or ns.settings.auctionOnly)
 						and L["On (the default), a reagent you could gather, fish or loot from creatures is bought at a vendor or the auction house. Off, getting it yourself costs what it would sell for."]
 					or L["On (the default), a reagent you could gather, fish or loot from creatures is bought at a vendor or the auction house. Off, getting it yourself costs nothing."]
 			)
@@ -1629,7 +1629,7 @@ function ns.AttachRoute()
 		id = "route",
 		title = L["Route"],
 		setting = function()
-			return ns.db.showProfessionTabs and ns.db.showRouteTab
+			return ns.settings.showProfessionTabs and ns.settings.showRouteTab
 		end,
 		page = page,
 		prepare = Prepare,

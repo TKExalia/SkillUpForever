@@ -408,7 +408,7 @@ function ns.CraftedGear(level, classID)
 		level = level,
 		classID = classID,
 		showAll = ns.ShowAllGear(),
-		ownProfessionsOnly = ns.db.ownProfessionsOnly == true,
+		ownProfessionsOnly = ns.settings.ownProfessionsOnly == true,
 		learned = ns.IsLearned,
 		locked = ns.SpecialisationLocked,
 		professions = professions,

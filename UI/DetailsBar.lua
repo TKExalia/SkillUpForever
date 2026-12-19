@@ -151,7 +151,7 @@ local function Refresh()
 	if
 		t == nil
 		or skill == nil
-		or not ns.db.detailsBar
+		or not ns.settings.detailsBar
 		or DescriptionVisible(frame.nativeDescription)
 		or anchor == nil
 		or ns.DetailsBarRoom(form, anchor, frame.bar:GetHeight()) == false

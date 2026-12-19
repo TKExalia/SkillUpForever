@@ -969,7 +969,7 @@ function ns.AttachBuffs()
 		id = "buffs",
 		title = L["Buffs"],
 		setting = function()
-			return ns.db.showProfessionTabs and ns.db.showBuffsTab
+			return ns.settings.showProfessionTabs and ns.settings.showBuffsTab
 		end,
 		page = page,
 	})

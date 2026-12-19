@@ -338,7 +338,7 @@ local function Refresh()
 	local d = ns.Describe(info, ctx)
 	local bar = preview.Skill
 	local thresholds, skill = ns.DetailsBar(d.thresholds, ctx and ctx.skill)
-	if ns.db.detailsBar and thresholds and skill then
+	if ns.settings.detailsBar and thresholds and skill then
 		bar:Show()
 		local scale = math.min(1, titleWidth / bar:GetWidth())
 		bar:SetScale(scale)
@@ -520,7 +520,7 @@ local function OnRowEnter(button)
 		return
 	end
 	local row = button:GetParent() --[[@as SkillUpRecipeRow]]
-	if ns.db.showTooltip then
+	if ns.settings.showTooltip then
 		ns.ShowRecipeTooltip(ns, row, node)
 	elseif row.Label:IsTruncated() then
 		local tooltip = ns.OwnTooltip(row, "ANCHOR_RIGHT")

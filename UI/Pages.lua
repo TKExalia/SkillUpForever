@@ -48,8 +48,8 @@ function ns.Pages.ScaleReagentText(text)
 	local file, size, flags = text:GetFont()
 	---@cast file string
 	reagentFonts[text] = { file = file, size = size, flags = flags }
-	if ns.db.windowScale ~= 100 then
-		text:SetFont(file, size * ns.db.windowScale / 100, flags)
+	if ns.settings.windowScale ~= 100 then
+		text:SetFont(file, size * ns.settings.windowScale / 100, flags)
 	end
 end
 
@@ -383,7 +383,7 @@ end
 
 ns.WhenStale("pages", RefreshSettings)
 ns.WhenStale("windowScale", function()
-	local scale = ns.db.windowScale / 100
+	local scale = ns.settings.windowScale / 100
 	for text, font in pairs(reagentFonts) do
 		text:SetFont(font.file, font.size * scale, font.flags)
 	end

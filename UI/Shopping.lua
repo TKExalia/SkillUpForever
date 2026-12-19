@@ -119,7 +119,7 @@ function ns.AuctionListNote(names)
 	if not ns.HasAuctionator() then
 		return L["Without Auctionator, a recipe's Search button fills the game's own auction box one reagent at a time."]
 	end
-	if ns.db.auctionShoppingLists == false then
+	if ns.settings.auctionShoppingLists == false then
 		return nil
 	end
 	if ns.CollectMode() ~= "auction" then
@@ -349,7 +349,7 @@ end
 -- and persistent shopping lists enabled.
 ---@return boolean
 local function KeepsAuctionLists()
-	return ns.HasAuctionator() and ns.CollectMode() == "auction" and ns.db.auctionShoppingLists ~= false
+	return ns.HasAuctionator() and ns.CollectMode() == "auction" and ns.settings.auctionShoppingLists ~= false
 end
 
 -- Names the actual list SkillUp keeps, which can differ from the preferred name.
@@ -357,7 +357,7 @@ end
 ---@return string?
 function ns.OwnedAuctionListName(profession)
 	if
-		not (ns.HasAuctionator() and Auctionator.API.v1.GetShoppingListItems and ns.db.auctionShoppingLists ~= false)
+		not (ns.HasAuctionator() and Auctionator.API.v1.GetShoppingListItems and ns.settings.auctionShoppingLists ~= false)
 	then
 		return nil
 	end
@@ -381,7 +381,7 @@ end
 function ns.SyncAuctionShoppingLists()
 	if not KeepsAuctionLists() or not Auctionator.API.v1.GetShoppingListItems then
 		auctionLists = {}
-		if ns.db.auctionShoppingLists == false then
+		if ns.settings.auctionShoppingLists == false then
 			RemoveAuctionLists()
 		end
 		return
@@ -422,7 +422,7 @@ end
 ---@param skillLine integer?
 ---@return boolean
 function ns.IsTracked(skillLine)
-	return ns.db.trackedProfessions[skillLine] == true
+	return ns.settings.trackedProfessions[skillLine] == true
 end
 
 -- Starts tracking the profession the player just opened, its own window or a trainer that teaches it,
@@ -431,14 +431,14 @@ end
 ---@param skillLine integer?
 ---@return boolean started
 function ns.AutoTrack(skillLine)
-	if not skillLine or ns.db.trackedProfessions[skillLine] ~= nil then
+	if not skillLine or ns.settings.trackedProfessions[skillLine] ~= nil then
 		return false
 	end
 	local profession = ns.RouteProfessions()[skillLine]
 	if not profession or #ns.PlanRoute(profession).steps == 0 then
 		return false
 	end
-	ns.db.trackedProfessions[skillLine] = true
+	ns.settings.trackedProfessions[skillLine] = true
 	ns.Changed("tracking")
 	return true
 end
@@ -694,7 +694,7 @@ end
 
 ---@param selected boolean
 SelectMerchantTab = function(selected)
-	if selected and (not ns.db.merchantButton or #merchantPurchases == 0 or not merchantTab) then
+	if selected and (not ns.settings.merchantButton or #merchantPurchases == 0 or not merchantTab) then
 		selected = false
 	end
 	if selected == merchantSelected then
@@ -860,7 +860,7 @@ end
 local function RefreshMerchant()
 	local shown = MerchantFrame ~= nil and MerchantFrame:IsShown()
 	local purchases = {}
-	if ns.db.merchantButton and shown then
+	if ns.settings.merchantButton and shown then
 		local available = MerchantPurchases()
 		if not available then
 			merchantPurchases = {}
@@ -914,7 +914,7 @@ local function RefreshTracker()
 	if module then
 		module:MarkDirty()
 	end
-	if not (ns.db.merchantButton and MerchantFrame ~= nil and MerchantFrame:IsShown()) then
+	if not (ns.settings.merchantButton and MerchantFrame ~= nil and MerchantFrame:IsShown()) then
 		RefreshMerchant()
 		return
 	end
@@ -933,7 +933,7 @@ end
 ---@param tracked boolean
 function ns.SetTracked(skillLine, tracked)
 	-- false is kept, not dropped: it is the player saying stop, which AutoTrack honours.
-	ns.db.trackedProfessions[skillLine] = tracked
+	ns.settings.trackedProfessions[skillLine] = tracked
 	ns.Changed("tracking")
 end
 
@@ -941,7 +941,7 @@ end
 ---@param skillLine integer
 ---@param tracked boolean
 function ns.SetTrackedByPlayer(skillLine, tracked)
-	if tracked and not ns.db.showTracker then
+	if tracked and not ns.settings.showTracker then
 		ns.SetOption("showTracker", true)
 	end
 	ns.SetTracked(skillLine, tracked)
@@ -1250,7 +1250,7 @@ function ModuleMixin:LayoutContents()
 	for itemID in pairs(waitingNames) do
 		waitingNames[itemID] = nil
 	end
-	if not ns.db.showTracker then
+	if not ns.settings.showTracker then
 		return
 	end
 	-- A route that cannot be drawn raises through the shared host, which records the failure in SkillUp's journal
@@ -1271,7 +1271,7 @@ local function CreateModule()
 		header = ModuleMixin.headerText,
 		show = {
 			get = function()
-				return ns.db.showTracker
+				return ns.settings.showTracker
 			end,
 			set = function(shown)
 				ns.SetOption("showTracker", shown)

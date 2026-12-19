@@ -579,7 +579,7 @@ function ns.AttachGear()
 		id = "gear",
 		title = L["Crafted gear"],
 		setting = function()
-			return ns.db.showProfessionTabs and ns.db.showGearTab
+			return ns.settings.showProfessionTabs and ns.settings.showGearTab
 		end,
 		page = page,
 	})

@@ -193,7 +193,7 @@ local INSTALLED = {
 -- The installed auction price addon a missing price is up to: the chosen one, else the first in fallback order.
 ---@return "auctionator"|"tsm"|"ahdb"|"naowh"|"foreverledger"|nil
 function ns.AuctionProvider()
-	local selected = ns.db.priceSource
+	local selected = ns.settings.priceSource
 	if INSTALLED[selected] and INSTALLED[selected]() then
 		return selected
 	end
@@ -222,7 +222,7 @@ local function ReadAuctionPrice(itemID)
 	if observed then
 		return observed.price
 	end
-	local selected = ns.db.priceSource
+	local selected = ns.settings.priceSource
 	local chosen = PROVIDERS[selected]
 	local price = chosen and chosen(itemID)
 	if price then
@@ -506,7 +506,7 @@ local function Gathered(itemID)
 	if not source then
 		return nil
 	end
-	local marketOnly = ns.db.auctionOnly
+	local marketOnly = ns.settings.auctionOnly
 	local worth, from, market = SaleValue(itemID)
 	if marketOnly and not (worth and worth > 0) then
 		-- No market price: leave it unknown, never a free material (issue #399).
@@ -514,12 +514,12 @@ local function Gathered(itemID)
 	end
 	---@type SkillUpPrice
 	local price = {
-		copper = (ns.db.valueGathered or marketOnly) and worth or 0,
-		unknown = (ns.db.valueGathered or marketOnly) and worth == nil or nil,
-		sale = not (ns.db.valueGathered or marketOnly) and worth or nil,
+		copper = (ns.settings.valueGathered or marketOnly) and worth or 0,
+		unknown = (ns.settings.valueGathered or marketOnly) and worth == nil or nil,
+		sale = not (ns.settings.valueGathered or marketOnly) and worth or nil,
 		-- Priced from the market, a self-supplied reagent is bought there in the shopping list too.
 		source = marketOnly and (from == "auction" and market or "vendor") or "gather",
-		worth = (ns.db.valueGathered or marketOnly) and from or nil,
+		worth = (ns.settings.valueGathered or marketOnly) and from or nil,
 	}
 	if source == "loot" then
 		price.loot = true
@@ -1762,7 +1762,7 @@ end
 ---@return number?
 ---@return 'vendor'|'auction'|'sale'|nil
 local function ItemValue(sell, market, source)
-	local mode = ns.db.craftValue
+	local mode = ns.settings.craftValue
 	if mode == "none" then
 		return nil
 	end
@@ -1861,7 +1861,7 @@ function ns.BestCraftSale(values, mode)
 end
 
 local function CraftValue(recipeID)
- local mode = ns.db.craftValue
+ local mode = ns.settings.craftValue
  if mode == "none" then return nil end
  local best = ns.BestCraftSale(ns.CraftSaleValues(recipeID, mode), mode)
  return best, not best
@@ -1899,9 +1899,9 @@ function ns.CraftProfitText(recipeID, cost)
   "Disenchant profit: " .. profit(values.disenchant),
   "Best known profit" .. (best and " (" .. names[best.source] .. ")" or "") .. ": " .. profit(best),
  }
- if ns.db.craftValue ~= "highest" then
-  local selected = ns.BestCraftSale(ns.CraftSaleValues(recipeID, ns.db.craftValue), ns.db.craftValue)
-  lines[#lines+1] = "Selected method: " .. (ns.db.craftValue == "none" and "No resale" or (selected and names[selected.source] or ns.db.craftValue))
+ if ns.settings.craftValue ~= "highest" then
+  local selected = ns.BestCraftSale(ns.CraftSaleValues(recipeID, ns.settings.craftValue), ns.settings.craftValue)
+  lines[#lines+1] = "Selected method: " .. (ns.settings.craftValue == "none" and "No resale" or (selected and names[selected.source] or ns.settings.craftValue))
  end
  return table.concat(lines, "\n")
 end

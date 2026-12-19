@@ -181,7 +181,7 @@ function ns.SearchReagents(recipeID, count)
 			return
 		end
 		local ok, submitted = ns.core.SafeCall("auction house reagent search", function()
-			local listName = ns.db.auctionShoppingLists ~= false and ns.AuctionListName("crafting") or nil
+			local listName = ns.settings.auctionShoppingLists ~= false and ns.AuctionListName("crafting") or nil
 			return SubmitSearch(api, short, listName)
 		end)
 		if ok and submitted then
@@ -444,7 +444,7 @@ local function Redraw()
 	-- A linked or guild window cannot craft, and its bottom strip holds the linked view's own lines and other
 	-- addons' rows where this bar sits (#1189). Show it only in the player's own profession window.
 	local ownWindow = not (C_TradeSkillUI.IsTradeSkillLinked() or C_TradeSkillUI.IsTradeSkillGuild())
-	local shown = ns.db.auctionSearch and atAuction and ownWindow and reagents ~= nil and #reagents > 0 or false
+	local shown = ns.settings.auctionSearch and atAuction and ownWindow and reagents ~= nil and #reagents > 0 or false
 	if shown then
 		SeedCount()
 	elseif seeded then
