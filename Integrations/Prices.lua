@@ -1785,7 +1785,38 @@ end
 ---@return boolean?
 local deOutputs = {}
 local deRequested = {}
-local function DisenchantValue(output)
+
+-- Provisional Forever hypothesis: +0.5 expected units conditional on a dust/essence
+-- outcome. Do not change the outcome probabilities, shards/crystals, or normal DE.
+local SALVAGER_BONUS = 0.5
+local SALVAGER_MATERIALS = {
+	[10940] = true, [11083] = true, [11137] = true, [11176] = true, [16204] = true,
+	[10938] = true, [10939] = true, [10998] = true, [11082] = true,
+	[11134] = true, [11135] = true, [11174] = true, [11175] = true,
+	[16202] = true, [16203] = true,
+}
+
+local function ExpectedDisenchantTotals(results, getPrice, cut)
+	local normal, salvager = 0, 0
+	local eligible, missing
+	for _, result in ipairs(results) do
+		local material = result.itemId
+		local isEligible = SALVAGER_MATERIALS[material] and result.probability > 0
+		eligible = eligible or isEligible
+		local price = getPrice(material)
+		if not ValidPrice(price) or price <= 0 then
+			missing = missing or material
+		else
+			local weighted = price * (1 - cut) * result.probability / 100
+			local base = weighted * (result.minQuantity + result.maxQuantity) / 2
+			normal = normal + base
+			salvager = salvager + base + (isEligible and weighted * SALVAGER_BONUS or 0)
+		end
+	end
+	return normal, salvager, eligible, missing
+end
+
+local function DisenchantValues(output)
 	local buddy = _G.DisenchantBuddy
 	local api = buddy and buddy.API and buddy.API.v1
 	if not api or not api.GetDisenchantResults then return nil, "Disenchant Buddy unavailable" end
@@ -1803,23 +1834,40 @@ local function DisenchantValue(output)
 		local _, _, quality, level, _, _, _, _, _, _, _, classID = C_Item.GetItemInfo(itemID)
 		return nil, string.format("No DE data (ID %s, Q%s, iLvl %s, class %s)", tostring(itemID), tostring(quality), tostring(level), tostring(classID))
 	end
-	local total = 0
-	local missing
-	for _, result in ipairs(results) do
-		local material = result.itemId
+	local normal, salvager, _, missing = ExpectedDisenchantTotals(results, function(material)
 		local outputs = deOutputs[material] or {}
 		deOutputs[material] = outputs
 		outputs[itemID] = true
 		local price = AuctionPrice(material)
-		if not price or price.copper <= 0 then
-			missing = missing or material
-		else
-			total = total + price.copper * (1 - AUCTION_CUT) * result.probability / 100
-				* (result.minQuantity + result.maxQuantity) / 2
-		end
-	end
+		return price and price.copper
+	end, AUCTION_CUT)
 	if missing then return nil, "Missing material price: " .. (C_Item.GetItemInfo(missing) or tostring(missing)) end
-	return { copper = math.floor(total * output.quantity + 0.5), source = "disenchant", quantity = output.quantity }
+	local base = { copper = math.floor(normal * output.quantity + 0.5), source = "disenchant", quantity = output.quantity }
+	local boosted = { copper = math.floor(salvager * output.quantity + 0.5), source = "salvager", quantity = output.quantity }
+	return base, nil, boosted
+end
+
+-- Companion to Buddy's own normal item-tooltip average: same material price
+-- provider, gross (no auction cut), independent of the recipe resale setting.
+-- Unknown prices suppress the extra estimate rather than treating them as zero.
+function ns.DisenchantBuddySalvagerValue(itemID)
+	local buddy = _G.DisenchantBuddy
+	local api = buddy and buddy.API and buddy.API.v1
+	if not api or not api.GetDisenchantResults or not buddy.GetMaterialPrice then return nil end
+	local profile = _G.DisenchantBuddy_Profile or {}
+	if profile.ShowAveragePrice == false then return nil end
+	if buddy.IsModifierDown and not buddy.IsModifierDown(profile.Modifier) then return nil end
+	if profile.HideWithoutEnchanting and not (C_SpellBook and C_SpellBook.IsSpellKnown
+		and Enum and Enum.SpellBookSpellBank and C_SpellBook.IsSpellKnown(13262, Enum.SpellBookSpellBank.Player)) then
+		return nil
+	end
+	local ok, results = pcall(api.GetDisenchantResults, addonName, itemID)
+	if not ok or type(results) ~= "table" or #results == 0 then return nil end
+	local _, boosted, eligible, missing = ExpectedDisenchantTotals(results, function(material)
+		local success, price = pcall(buddy.GetMaterialPrice, material)
+		return success and price or nil
+	end, 0)
+	if eligible and not missing then return math.floor(boosted + 0.5) end
 end
 
 -- Shared sale estimates for all recipe surfaces. Unknown values stay nil.
@@ -1831,16 +1879,18 @@ function ns.CraftSaleValues(recipeID, mode)
   if copper == nil then return nil end
   return { copper = copper * output.quantity, source = source, quantity = output.quantity }
  end
- if not mode or mode == "highest" or mode == "noauction" or mode == "vendor" or mode == "sale" then
+ if not mode or mode == "highest" or mode == "noauction" or mode == "highest_salvager" or mode == "noauction_salvager" or mode == "vendor" or mode == "sale" then
   local sell = ObservedSellPrice(output.itemID)
   values.vendor = sell and sell > 0 and value(sell, "vendor") or nil
  end
- if not mode or mode == "highest" or mode == "auction" then
+ if not mode or mode == "highest" or mode == "highest_salvager" or mode == "auction" then
   local ah = AuctionPrice(output.itemID)
   values.auction = ah and ah.copper > 0 and value(ah.copper * (1 - AUCTION_CUT), "auction") or nil
  end
- if not mode or mode == "highest" or mode == "noauction" or mode == "disenchant" then
-  values.disenchant, values.disenchantReason = DisenchantValue(output)
+ if not mode or mode == "highest" or mode == "noauction" or mode == "disenchant"
+  or mode == "salvager" or mode == "highest_salvager" or mode == "noauction_salvager" then
+  values.disenchant, values.disenchantReason, values.salvager, values.salvagerReason = DisenchantValues(output)
+  values.salvagerReason = values.salvagerReason or values.disenchantReason
  end
  if mode == "sale" then
   values.sale = value(TradeSkillMasterSale(output.itemID), "sale")
@@ -1852,6 +1902,8 @@ function ns.BestCraftSale(values, mode)
  local best
  local keys = mode == "highest" and { "vendor", "auction", "disenchant" }
   or mode == "noauction" and { "vendor", "disenchant" }
+  or mode == "highest_salvager" and { "vendor", "auction", "disenchant", "salvager" }
+  or mode == "noauction_salvager" and { "vendor", "disenchant", "salvager" }
   or mode == "sale" and { "vendor", "sale" } or { mode }
  for _, key in ipairs(keys) do
   local v = values[key]
@@ -1891,13 +1943,14 @@ function ns.CraftProfitText(recipeID, cost)
   return ns.FormatSigned(ns.Model.RoundMoney(math.abs(amount)), amount > 0)
  end
  local best = ns.BestCraftSale(values, "highest")
- local names = { vendor = "Vendor", auction = "Auction", disenchant = "Disenchant", sale = "Regional sale" }
+ local names = { vendor = "Vendor", auction = "Auction", disenchant = "Disenchant", salvager = "Disenchant with Salvager", sale = "Regional sale" }
  local lines = {
   "To craft: " .. (cost and ns.FormatNet(cost, false) or "|cffaaaaaaNo price data|r"),
   "Vendor profit: " .. profit(values.vendor),
   "Auction profit: " .. profit(values.auction),
   "Disenchant profit: " .. profit(values.disenchant),
-  "Best known profit" .. (best and " (" .. names[best.source] .. ")" or "") .. ": " .. profit(best),
+  "Disenchant with Salvager profit: " .. profit(values.salvager),
+  "Best normal profit" .. (best and " (" .. names[best.source] .. ")" or "") .. ": " .. profit(best),
  }
  if ns.settings.craftValue ~= "highest" then
   local selected = ns.BestCraftSale(ns.CraftSaleValues(recipeID, ns.settings.craftValue), ns.settings.craftValue)

@@ -227,6 +227,7 @@ function ns.RegisterSettings()
 			L["Subtract what the crafted item sells for from its cost. Auction prices need Auctionator, TradeSkillMaster, AHDB, Naowh Forever or Forever Ledger, are after the 5% cut, and may not sell."]
 				.. " "
 				.. L["Region sale averages need TradeSkillMaster and its desktop app. They estimate value from reported regional sales and purchases, with the vendor price as a floor. They do not guarantee a sale."]
+				.. " Salvager choices use an experimental +0.5 dust or essence per eligible outcome, with no Salvager crafting cost deducted. Normal choices are unchanged."
 		)
 
 		Checkbox(

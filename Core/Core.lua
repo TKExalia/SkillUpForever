@@ -124,6 +124,9 @@ ns.CRAFT_VALUE_OPTIONS = {
 	{ "auction", L["Auction only"] },
 	{ "sale", L["Region sale average if higher"] },
 	{ "disenchant", L["Disenchant value only"] },
+	{ "salvager", "Disenchant with Salvager only" },
+	{ "highest_salvager", "Highest value (vendor, auction, DE with Salvager)" },
+	{ "noauction_salvager", "Highest value (vendor or DE with Salvager)" },
 }
 -- Beside the window by default: next to the recipe row, the tooltip covered the reagents (#163).
 ns.RECIPE_TOOLTIP_OPTIONS = {
@@ -934,7 +937,7 @@ end
 ---@param chanceOnly? boolean
 ---@return string
 function ns.FormatRowProfit(d, amount)
-	local sources = { vendor = "V", auction = "A", disenchant = "D", sale = "S" }
+	local sources = { vendor = "V", auction = "A", disenchant = "D", salvager = "DS", sale = "S" }
 	local suffix = d.value and sources[d.value.source]
 	return ns.FormatSigned(ns.Model.RoundMoney(math.abs(amount)), amount < 0)
 		.. (suffix and (" |cffaaaaaa" .. suffix .. "|r") or "")

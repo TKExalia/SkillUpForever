@@ -69,3 +69,8 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v28
 - Fix startup regression from DE v27: update the generated ForeverCore runner's expected chunk count to 56 after adding RecipeRows.lua. Add a manifest regression test so a TOC file addition cannot silently mark a complete installation incomplete. Keep the native-row layout and character-specific settings unchanged.
+
+## DE v29
+- Keep normal disenchant estimates and existing resale selections unchanged. Add an opt-in Salvager-only valuation and two highest-value selections that include Salvager DE (DS).
+- Show a separate experimental Salvager estimate in recipe comparisons and Disenchant Buddy item tooltips. Apply +0.5 expected units to dust/essence outcomes only; shards/crystals unchanged, no Salvager cost deducted.
+- Use SkillUpForever's existing net auction pricing for recipe resale and Buddy's gross material pricing for the item tooltip. Missing material prices remain unknown.

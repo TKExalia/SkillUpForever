@@ -180,6 +180,8 @@ local hooked = {}
 ---@field shifted boolean
 ---@field lines SkillUpTooltipLine[]
 ---@field craftPrice string?
+---@field salvagerPrice number?
+---@field salvagerDrawn boolean?
 ---@field index table<integer, { entry: SkillUpTracked, item: SkillUpNeededItem }[]>
 ---@field bags integer
 
@@ -445,6 +447,11 @@ local function AddCost(tooltip, recipeID, d)
 		else
 			tooltip:AddDoubleLine(L["Expected disenchant value"], values.disenchantReason or "No recipe output", 1, 0.82, 0, 0.7, 0.7, 0.7)
 		end
+		if values.salvager then
+			AddSaleValue("Expected DE with Salvager", values.salvager)
+		else
+			tooltip:AddDoubleLine("Expected DE with Salvager", values.salvagerReason or "No recipe output", 1, 0.82, 0, 0.7, 0.7, 0.7)
+		end
 		if d.value and d.value.volume ~= nil then
 			tooltip:AddDoubleLine(
 				L["TSM regional sales per day"],
@@ -705,13 +712,13 @@ local function PatternProfitLines(itemID)
 		local d = info and ns.Describe(info, ns.SkillContext())
 		local values = d and d.cost and ns.CraftSaleValues(recipeID)
 		for _, sale in
-			ipairs(values and { { "Vendor sell price", values.vendor }, { "Auction price", values.auction }, { "Expected disenchant value", values.disenchant } } or {})
+			ipairs(values and { { "Vendor sell price", values.vendor }, { "Auction price", values.auction }, { "Expected disenchant value", values.disenchant }, { "Expected DE with Salvager", values.salvager } } or {})
 		do
 			local label, value = sale[1], sale[2]
 			if value then
 				local net = d.cost - value.copper
 				lines[#lines + 1] = DoubleLine(
-					L[label],
+					label == "Expected DE with Salvager" and label or L[label],
 					string.format(
 						"%s (%s %s)",
 						Money(value.copper),
@@ -1095,6 +1102,7 @@ local function AddUses(tooltip, data)
 	local shifted = mode == "route" and IsShiftKeyDown()
 	local lines = ItemLines(itemID, mode, shifted)
 	local craftPrice = ns.settings.craftedItemTooltip and CraftedItemPrice(itemID) or nil
+	local salvagerPrice = ns.DisenchantBuddySalvagerValue(itemID)
 	local index = RouteNeedsIndex()
 	local last = drawn[tooltip]
 	if
@@ -1104,6 +1112,7 @@ local function AddUses(tooltip, data)
 		and last.shifted == shifted
 		and last.lines == lines
 		and last.craftPrice == craftPrice
+		and last.salvagerPrice == salvagerPrice
 		and last.index == index
 		and last.bags == bags
 	then
@@ -1114,12 +1123,19 @@ local function AddUses(tooltip, data)
 	if craftPrice and not (last and last.itemID == itemID and last.craftPrice == craftPrice) then
 		GameTooltip_AddNormalLine(tooltip, craftPrice)
 	end
+	local salvagerDrawn = last and last.itemID == itemID and last.salvagerDrawn
+	if salvagerPrice and not salvagerDrawn then
+		tooltip:AddDoubleLine("Expected DE with Salvager", Money(salvagerPrice), 1, 0.82, 0, 1, 1, 1)
+		salvagerDrawn = true
+	end
 	drawn[tooltip] = {
 		itemID = itemID,
 		mode = mode,
 		shifted = shifted,
 		lines = lines,
 		craftPrice = craftPrice,
+		salvagerPrice = salvagerPrice,
+		salvagerDrawn = salvagerDrawn,
 		index = index,
 		bags = bags,
 	}
