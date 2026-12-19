@@ -74,3 +74,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 - Keep normal disenchant estimates and existing resale selections unchanged. Add an opt-in Salvager-only valuation and two highest-value selections that include Salvager DE (DS).
 - Show a separate experimental Salvager estimate in recipe comparisons and Disenchant Buddy item tooltips. Apply +0.5 expected units to dust/essence outcomes only; shards/crystals unchanged, no Salvager cost deducted.
 - Use SkillUpForever's existing net auction pricing for recipe resale and Buddy's gross material pricing for the item tooltip. Missing material prices remain unknown.
+
+## DE v30
+- Use one-character resale markers: S for disenchant with Salvager, R for regional sale average. Normal disenchant remains D. Valuation logic and stored settings are unchanged.

@@ -937,7 +937,7 @@ end
 ---@param chanceOnly? boolean
 ---@return string
 function ns.FormatRowProfit(d, amount)
-	local sources = { vendor = "V", auction = "A", disenchant = "D", salvager = "DS", sale = "S" }
+	local sources = { vendor = "V", auction = "A", disenchant = "D", salvager = "S", sale = "R" }
 	local suffix = d.value and sources[d.value.source]
 	return ns.FormatSigned(ns.Model.RoundMoney(math.abs(amount)), amount < 0)
 		.. (suffix and (" |cffaaaaaa" .. suffix .. "|r") or "")

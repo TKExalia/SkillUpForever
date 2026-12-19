@@ -70,3 +70,11 @@ local fresh = login(nil)
 assert(fresh.settings.sortMode == "blizzard" and fresh.settings.showRowChance == true)
 assert(fresh.settings.craftValue == "highest" and next(fresh.settings.routeTargets) == nil)
 print("Character settings migration and isolation passed")
+
+-- Every resale source has a unique one-character display suffix.
+fresh.Model = { RoundMoney = function(amount) return amount end }
+fresh.FormatSigned = function(amount) return tostring(amount) end
+for source, marker in pairs({ vendor = "V", auction = "A", disenchant = "D", salvager = "S", sale = "R" }) do
+	assert(fresh.FormatRowProfit({ value = { source = source } }, 42) == "42 |cffaaaaaa" .. marker .. "|r")
+end
+print("Single-character resale markers passed")
