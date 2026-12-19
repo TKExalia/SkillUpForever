@@ -1095,7 +1095,7 @@ end
 
 
 -- Passive, session-only protected-action diagnostics. No hooks into secure UI.
-local debugLines, debugErrors = {}, {}
+local debugLines, debugErrors, debugListChanges = {}, {}, {}
 local function DebugState()
 	local function shown(frame)
 		local ok, value = pcall(function() return frame and frame:IsShown() end)
@@ -1107,6 +1107,10 @@ end
 local function DebugAppend(list, line, limit)
 	list[#list + 1] = date("%H:%M:%S") .. " " .. line
 	if #list > limit then table.remove(list, 1) end
+end
+-- Separate ring so bursts of bank and bag events cannot hide provider activity from the report.
+function ns.DebugListChange(message)
+	DebugAppend(debugListChanges, message .. " " .. DebugState(), 30)
 end
 local debugFrame = CreateFrame("Frame")
 for _, event in ipairs({
@@ -1121,6 +1125,7 @@ debugFrame:SetScript("OnEvent", function(_, event, addon, action)
 		local ok, stack = pcall(debugstack, 2, 20, 10)
 		DebugAppend(debugErrors, event .. " " .. tostring(addon) .. " " .. tostring(action)
 			.. "\n" .. DebugState() .. "\nRecent events:\n" .. table.concat(debugLines, "\n")
+			.. "\nRecent recipe list activity:\n" .. table.concat(debugListChanges, "\n")
 			.. "\nEvent handler stack:\n" .. (ok and stack or "unavailable"), 10)
 	else
 		DebugAppend(debugLines, event .. " " .. DebugState(), 40)
@@ -1154,9 +1159,10 @@ local function ShowDebug()
 		debugWindow = frame
 	end
 	debugWindow:Show()
-	debugWindow.edit:SetText("SkillUp Forever DE v24\nNative list mode: " .. tostring(ns.settings and ns.settings.bankSafeList) .. "\n" .. DebugState()
+	debugWindow.edit:SetText("SkillUp Forever " .. tostring(C_AddOns.GetAddOnMetadata(addonName, "Version")) .. "\nNative list mode: " .. tostring(ns.settings and ns.settings.bankSafeList) .. "\n" .. DebugState()
 		.. "\nBlocked actions:\n" .. (#debugErrors > 0 and table.concat(debugErrors, "\n\n") or "None captured")
-		.. "\n\nLatest events:\n" .. table.concat(debugLines, "\n"))
+		.. "\n\nLatest events:\n" .. table.concat(debugLines, "\n")
+		.. "\n\nLatest recipe list activity:\n" .. table.concat(debugListChanges, "\n"))
 	debugWindow.edit:SetFocus()
 	debugWindow.edit:HighlightText()
 end

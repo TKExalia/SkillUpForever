@@ -56,3 +56,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v24
 - Save SkillUp preferences, route targets and tracked professions per character using native character SavedVariables. Each character copies the old account preferences on first load; subsequent changes are isolated. Account observations, existing character-keyed recipe/route data and shared ForeverCore tracker layout remain intact. Fully restart the client after updating the TOC; in-game verification pending.
+
+## DE v25
+- Defer recipe provider replacement until after Blizzard's native reassignment/event stack unwinds, coalescing refreshes without disabling custom sorting, filters or supplemental recipes. Guard replacement against synchronous recursion and reset the guard on errors. Add a separate recipe-list activity history to /suf debug and report the actual TOC version. Candidate taint mitigation only; client verification pending.

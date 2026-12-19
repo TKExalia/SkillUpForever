@@ -581,10 +581,9 @@ end
 -- gamepad interface on, the client's Create button was refused as tainted after the list was replaced (#313), and
 -- replacing the provider refreshes the gamepad footer from addon execution, whose bindings then reach the global
 -- binding stack when Professions closes (#967): the gamepad keeps the client's own order.
--- Sorting always runs otherwise, as in 1.15.8, with one known limitation: the client then selects a recipe while
--- walking SkillUp's rows, ItemButtonUtil's ItemContextChanged registry slot is left written as SkillUp's, and the
--- bank's free first tab purchase reads it (#1083, #1107). The README says to /reload and open the bank again;
--- recipe_preview_input_scenario proves the block.
+-- Upstream documents a taint path when the client selects a recipe while walking SkillUp's replacement rows
+-- (#1083, #1107). Queue replacement outside the native reassignment callback below so Blizzard can finish its
+-- initial selection against its own provider. This reduces the risk; the client still needs to verify the fix.
 ---@return boolean
 local function MayReorder()
 	if ns.settings.bankSafeList then return false end
@@ -630,8 +629,12 @@ local function ApplyList(scrollBox)
 	if not built then
 		if builtProviders[source] and nativeProvider then
 			replacing = true
-			scrollBox:SetDataProvider(nativeProvider, ScrollBoxConstants.RetainScrollPosition)
+			local restored, err = pcall(scrollBox.SetDataProvider, scrollBox, nativeProvider, ScrollBoxConstants.RetainScrollPosition)
 			replacing = false
+			ns.DebugListChange(restored and "native provider restored" or "native provider restore failed")
+			if not restored then
+				error(err)
+			end
 		end
 		return
 	end
@@ -641,8 +644,34 @@ local function ApplyList(scrollBox)
 	end
 	builtProviders[built] = true
 	replacing = true
-	scrollBox:SetDataProvider(built, ScrollBoxConstants.RetainScrollPosition)
+	local replaced, err = pcall(scrollBox.SetDataProvider, scrollBox, built, ScrollBoxConstants.RetainScrollPosition)
 	replacing = false
+	ns.DebugListChange(replaced and "custom provider applied" or "custom provider apply failed")
+	if not replaced then
+		error(err)
+	end
+end
+
+-- OnDataProviderReassigned runs inside Blizzard's own SetDataProvider/recipe initialization. Re-entering
+-- the scroll box there lets native selection continue against addon-created nodes. Wait until the native
+-- stack has unwound instead, and coalesce provider, settings, price and bag-driven invalidations.
+-- Always read the current provider when the timer fires: a newer native rebuild may have superseded it.
+local refreshQueued = false
+local function QueueListRefresh()
+	if replacing or refreshQueued then
+		return
+	end
+	refreshQueued = true
+	C_Timer.After(0, function()
+		refreshQueued = false
+		if not (recipeList and recipeList:IsVisible() and ProfessionsFrame.professionInfo) then
+			return
+		end
+		ns.core.SafeCall("deferred recipe list", function()
+			ApplyList(recipeList.ScrollBox)
+			Redecorate()
+		end)
+	end)
 end
 
 -- The list options at the bottom of Blizzard's own Filter menu, each written through its setting so the options
@@ -726,7 +755,10 @@ function ns.AttachRecipeList()
 		DecorateRow(row, elementData)
 	end, ns)
 	recipeList.ScrollBox:RegisterCallback("OnDataProviderReassigned", function()
-		ApplyList(recipeList.ScrollBox)
+		if not replacing then
+			ns.DebugListChange("native provider reassigned")
+			QueueListRefresh()
+		end
 	end, ns)
 	EventRegistry:RegisterCallback("Professions.RecipeListOnEnter", ns.ShowRecipeTooltip, ns)
 	ns.WhenEvent("ITEM_DATA_LOAD_RESULT", function(itemID)
@@ -737,17 +769,11 @@ function ns.AttachRecipeList()
 	end)
 	ns.WhenEvent("INPUT_DEVICE_INTERFACE_TRANSITION" --[[@as WowEvent]], function()
 		if recipeList:IsVisible() then
-			ApplyList(recipeList.ScrollBox)
+			QueueListRefresh()
 		end
 	end)
-	-- A row setting, a price or a profession changed: redraw the rows and re-sort in place. Never rebuild
-	-- the page through Blizzard's Init, which would write its recipe selection and schematic as ours (#350).
-	ns.WhenStale("recipeList", function()
-		if recipeList:IsVisible() and ProfessionsFrame.professionInfo then
-			ApplyList(recipeList.ScrollBox)
-			Redecorate()
-		end
-	end)
+	-- Refresh after the native event completes, including open events before the page is visible.
+	ns.WhenStale("recipeList", QueueListRefresh)
 	ns.AttachRoute()
 	ns.AttachGear()
 	if ns.AttachBuffs then
