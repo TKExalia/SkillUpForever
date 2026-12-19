@@ -26,6 +26,7 @@ end
 
 ---@type SkillUpDefaults
 local DEFAULTS = {
+	sortGameRows = true, -- native-row custom layout, avoids replacing Blizzard's recipe provider
 	bankSafeList = false, -- diagnostic isolation of native provider replacement
 	includeWorkingOvertime = false, -- how the server applies the talent's bonus is not confirmed (#741)
 	workingOvertimeOffSeen = false, -- the estimate's off default has reached this player once (#741)
@@ -1159,7 +1160,7 @@ local function ShowDebug()
 		debugWindow = frame
 	end
 	debugWindow:Show()
-	debugWindow.edit:SetText("SkillUp Forever " .. tostring(C_AddOns.GetAddOnMetadata(addonName, "Version")) .. "\nNative list mode: " .. tostring(ns.settings and ns.settings.bankSafeList) .. "\n" .. DebugState()
+	debugWindow.edit:SetText("SkillUp Forever " .. tostring(C_AddOns.GetAddOnMetadata(addonName, "Version")) .. "\nNative list mode: " .. tostring(ns.settings and ns.settings.bankSafeList) .. "\nNative-row custom layout: " .. tostring(ns.settings and ns.settings.sortGameRows) .. "\n" .. DebugState()
 		.. "\nBlocked actions:\n" .. (#debugErrors > 0 and table.concat(debugErrors, "\n\n") or "None captured")
 		.. "\n\nLatest events:\n" .. table.concat(debugLines, "\n")
 		.. "\n\nLatest recipe list activity:\n" .. table.concat(debugListChanges, "\n"))

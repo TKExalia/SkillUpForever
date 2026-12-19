@@ -128,4 +128,28 @@ assert(writes == 4 and queued() == 1)
 flush()
 assert(writes == 5 and current:GetRootNode():GetNodes()[1]:GetData().recipeInfo.recipeID == 16)
 assert(queued() == 0)
-print("Deferred recipe list regression tests passed")
+-- The new mode must route every refresh to the native-row controller, never SetDataProvider.
+local nativeChanges, invalidations = 0, 0
+ns.settings.sortGameRows = true
+ns.AttachRecipeRows = function()
+	return {
+		OnProviderChanged = function() nativeChanges = nativeChanges + 1 end,
+		OnFrameChanged = noop,
+		Invalidate = function() invalidations = invalidations + 1 end,
+	}
+end
+ns.AttachRecipeList()
+native(provider(17, 18))
+stale.recipeList()
+flush()
+assert(writes == 5 and nativeChanges == 1 and invalidations == 1)
+-- The shared plan still exposes sorted native nodes and profit filtering.
+local source = provider(20, 19)
+local plan = ns.PlanRecipeList(source, ns.SkillContext())
+assert(plan.mode == "flat" and plan.learned[1].recipeInfo.recipeID == 20)
+assert(plan.nodeByData[plan.learned[1]] == source:GetRootNode():GetNodes()[1])
+ns.settings.profitableOnly = true
+ns.NetCost = function(id) return id == 20 and -10 or 0 end
+plan = ns.PlanRecipeList(source, ns.SkillContext())
+assert(#plan.learned == 1 and plan.learned[1].recipeInfo.recipeID == 20)
+print("Deferred recipe list and native-row routing regression tests passed")

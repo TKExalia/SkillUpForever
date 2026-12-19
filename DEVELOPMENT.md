@@ -62,3 +62,7 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v26
 - Reduce recipe list flicker on native refreshes (including vendor purchases): apply queued sorting in a one-shot addon-owned OnUpdate before UI rendering rather than a zero-delay timer. Keep the native provider when its row tree already matches the requested view, avoiding unnecessary selection resets; compare row depth as well as order. Custom sort and filters remain active. Mocked refresh tests pass; visual and taint behavior still require client verification.
+
+## DE v27
+- Port upstream 1.23.0+ native-row sorting beta from cjber/skillup-forever 1.24.0 (commit 3a495fa65288e8e0afd10a8734fd12f500bf61ba), enabled by default per character. Custom sorting and filtering reposition native recipe rows rather than replacing the shared ScrollBox provider. Preserve fork-only profit, material and skill filters, supplemental preview price/chance and recipe AH search. Expand categories for sorting; native-row layout has the upstream 999-row realization limit. Opt out through settings and reload if the beta has layout issues (legacy replacement can still taint bags). Full client restart required for the new TOC file. In-game verification pending.
+- Local Lua checks: native row layout simulation (sorting by anchors with unchanged provider, restoration), shared plan and callback routing, character settings migration, and syntax checks pass. Client behavior remains unverified.

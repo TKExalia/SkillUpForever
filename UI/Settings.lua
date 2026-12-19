@@ -111,6 +111,7 @@ function ns.RegisterSettings()
 	end
 
 	Section(L["Recipe rows"], function(rows)
+		Checkbox(rows, "sortGameRows", "Sort the game's own rows (beta)", "Keeps custom sorting and filtering without replacing Blizzard's recipe data provider. Expand all recipe categories for sorting. Reload after changing.")
 		Checkbox(rows, "bankSafeList", "Native recipe list (taint diagnostic)", "Disable custom recipe ordering, filtering and supplemental recipes. Reload after changing. Row prices remain available.")
 		Checkbox(
 			rows,

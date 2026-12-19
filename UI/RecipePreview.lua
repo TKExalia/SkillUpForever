@@ -57,9 +57,47 @@ local nativeAlpha = {}
 ---@type table<SkillUpRecipeRow, SkillUpPreviewClick>
 local clicks = setmetatable({}, { __mode = "k" })
 
+local rowHidden = setmetatable({}, { __mode = "k" })
+---@type table<SkillUpRecipeRow, { [1]: number, [2]: number }>
+local rowClips = setmetatable({}, { __mode = "k" })
+
+---@param row SkillUpRecipeRow
+---@param button SkillUpPreviewClick?
+local function ApplyRowView(row, button)
+	if not button then
+		return
+	end
+	button:SetShown(button.data ~= nil and not ns.GamepadUI() and not rowHidden[row])
+	local clip = rowClips[row]
+	if clip then
+		button:SetHitRectInsets(0, 0, clip[1], clip[2])
+	else
+		button:SetHitRectInsets(0, 0, 0, 0)
+	end
+end
+
 function ns.IsRecipePreviewShown()
 	return selected ~= nil
 end
+
+---@return integer?
+function ns.PreviewRecipeID()
+	return selected and selected.recipeID or nil
+end
+
+-- Tracks a native unlearned row's in-view and clip state from UI/RecipeRows.lua, so parked overlays stay
+-- hidden across redraws and partly visible rows clip their click area to the viewport.
+---@param row SkillUpRecipeRow
+---@param inView boolean
+---@param topInset? number
+---@param bottomInset? number
+function ns.SetRecipeRowInView(row, inView, topInset, bottomInset)
+	rowHidden[row] = not inView or nil
+	local top, bottom = topInset or 0, bottomInset or 0
+	rowClips[row] = (inView and (top > 0 or bottom > 0)) and { top, bottom } or nil
+	ApplyRowView(row, clicks[row])
+end
+
 
 ---@param widget Region?
 ---@param masked boolean
@@ -553,6 +591,7 @@ local function OpenPreview(page, recipe)
 		preview = CreatePreview(page)
 	end
 	local wasOpen = selected ~= nil
+	local prevID = selected and selected.recipeID
 	selected = recipe
 	local function UpdateSelection(visibleRow, visibleNode)
 		local visibleData = visibleNode and visibleNode:GetData()
@@ -564,6 +603,8 @@ local function OpenPreview(page, recipe)
 	preview.Scroll:SetVerticalScroll(0)
 	if not wasOpen then
 		ns.Changed("preview")
+	elseif prevID ~= recipe.recipeID then
+		ns.Changed("previewSelection")
 	end
 end
 
@@ -603,6 +644,9 @@ function ns.AttachRecipePreview(page)
 		local button = clicks[row]
 		if not info or info.learned ~= false then
 			UpdateRowSelection(row, info)
+			if not data then
+				rowHidden[row], rowClips[row] = nil, nil
+			end
 			if button then
 				button.data = nil
 				button:Hide()
@@ -630,7 +674,7 @@ function ns.AttachRecipePreview(page)
 			clicks[row] = button
 		end
 		button.data = data
-		button:SetShown(not ns.GamepadUI())
+		ApplyRowView(row, button)
 		UpdateRowSelection(row, info)
 	end
 
@@ -657,8 +701,8 @@ function ns.AttachRecipePreview(page)
 		if gamepad then
 			ns.CloseRecipePreview()
 		end
-		for _, button in pairs(clicks) do
-			button:SetShown(button.data ~= nil and not gamepad)
+		for row, button in pairs(clicks) do
+			ApplyRowView(row, button)
 		end
 	end)
 	ns.WhenStale("recipePreview", Refresh)
