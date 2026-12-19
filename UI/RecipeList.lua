@@ -558,14 +558,14 @@ end
 ---@return boolean
 local function SameRows(a, b)
 	local left, right = {}, {}
-	local function walk(node, out)
+	local function walk(node, out, depth)
 		for _, child in ipairs(node:GetNodes()) do
-			out[#out + 1] = RowKey(child:GetData())
-			walk(child, out)
+			out[#out + 1] = tostring(depth) .. ":" .. RowKey(child:GetData())
+			walk(child, out, depth + 1)
 		end
 	end
-	walk(a:GetRootNode(), left)
-	walk(b:GetRootNode(), right)
+	walk(a:GetRootNode(), left, 0)
+	walk(b:GetRootNode(), right, 0)
 	if #left ~= #right then
 		return false
 	end
@@ -639,7 +639,9 @@ local function ApplyList(scrollBox)
 		return
 	end
 	---@cast built SkillUpTreeProvider
-	if builtProviders[source] and SameRows(source, built) then
+	-- If Blizzard's newly assigned provider already has the required rows, keep it too.
+	-- Replacing it merely because it is native clears selection and can flicker.
+	if SameRows(source, built) then
 		return
 	end
 	builtProviders[built] = true
@@ -655,23 +657,29 @@ end
 -- OnDataProviderReassigned runs inside Blizzard's own SetDataProvider/recipe initialization. Re-entering
 -- the scroll box there lets native selection continue against addon-created nodes. Wait until the native
 -- stack has unwound instead, and coalesce provider, settings, price and bag-driven invalidations.
--- Always read the current provider when the timer fires: a newer native rebuild may have superseded it.
+-- Use a one-shot OnUpdate on our own frame instead of a zero-delay timer. OnUpdate runs in
+-- the UI rendering cycle, so the native intermediate order need not be displayed for a
+-- timer interval. It still runs outside the protected native reassignment stack.
+-- Always read the latest provider: merchant purchases can produce several native refreshes.
+local refreshFrame = CreateFrame("Frame", nil, UIParent)
 local refreshQueued = false
+local function FlushListRefresh()
+	refreshFrame:SetScript("OnUpdate", nil)
+	refreshQueued = false
+	if not (recipeList and recipeList:IsVisible() and ProfessionsFrame.professionInfo) then
+		return
+	end
+	ns.core.SafeCall("deferred recipe list", function()
+		ApplyList(recipeList.ScrollBox)
+		Redecorate()
+	end)
+end
 local function QueueListRefresh()
 	if replacing or refreshQueued then
 		return
 	end
 	refreshQueued = true
-	C_Timer.After(0, function()
-		refreshQueued = false
-		if not (recipeList and recipeList:IsVisible() and ProfessionsFrame.professionInfo) then
-			return
-		end
-		ns.core.SafeCall("deferred recipe list", function()
-			ApplyList(recipeList.ScrollBox)
-			Redecorate()
-		end)
-	end)
+	refreshFrame:SetScript("OnUpdate", FlushListRefresh)
 end
 
 -- The list options at the bottom of Blizzard's own Filter menu, each written through its setting so the options

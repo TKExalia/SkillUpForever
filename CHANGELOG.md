@@ -59,3 +59,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v25
 - Defer recipe provider replacement until after Blizzard's native reassignment/event stack unwinds, coalescing refreshes without disabling custom sorting, filters or supplemental recipes. Guard replacement against synchronous recursion and reset the guard on errors. Add a separate recipe-list activity history to /suf debug and report the actual TOC version. Candidate taint mitigation only; client verification pending.
+
+## DE v26
+- Reduce recipe list flicker on native refreshes (including vendor purchases): apply queued sorting in a one-shot addon-owned OnUpdate before UI rendering rather than a zero-delay timer. Keep the native provider when its row tree already matches the requested view, avoiding unnecessary selection resets; compare row depth as well as order. Custom sort and filters remain active. Mocked refresh tests pass; visual and taint behavior still require client verification.

@@ -1,20 +1,28 @@
 -- Run from repository root: lua tests/recipe_list_deferred.lua
 -- A mocked scroll box deliberately fires OnDataProviderReassigned synchronously.
 local function noop() end
-local timers, activity, callbacks, stale = {}, {}, {}, {}
+local updates, activity, callbacks, stale = {}, {}, {}, {}
 local visible, insideNative, writes, failNext = true, false, 0, false
 local failures = 0
 local function flush()
-	local pending = timers
-	timers = {}
-	for _, fn in ipairs(pending) do fn() end
+	local pending = {}
+	for frame, fn in pairs(updates) do pending[frame] = fn end
+	for frame, fn in pairs(pending) do fn(frame) end
 end
-C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+local function queued()
+	local n = 0
+	for _ in pairs(updates) do n = n + 1 end
+	return n
+end
 ScrollBoxConstants = { RetainScrollPosition = 1 }
 C_TradeSkillUI = { IsTradeSkillLinked = function() return false end, IsTradeSkillGuild = function() return false end }
 ScrollUtil = { AddInitializedFrameCallback = noop }
 EventRegistry = { RegisterCallback = noop }
-CreateFrame = function() return setmetatable({}, { __index = function() return noop end }) end
+CreateFrame = function()
+	return setmetatable({ SetScript = function(self, script, fn)
+		if script == "OnUpdate" then updates[self] = fn end
+	end }, { __index = function() return noop end })
+end
 strcmputf8i = function(a, b) return a < b and -1 or a == b and 0 or 1 end
 local function node(data)
 	local children = {}
@@ -56,9 +64,10 @@ local function native(p)
 	insideNative = false
 end
 local ns = {
-	L = {}, settings = { sortMode = "profit", unlearnedSortMode = "skill" },
+	L = {}, settings = { sortMode = "cost", unlearnedSortMode = "skill" },
 	GamepadUI = function() return false end,
 	NetCost = function(id) return -id end,
+	Describe = function(info) return { perSkillUp = -info.recipeID } end,
 	SkillContext = function() return {} end,
 	AttachRecipePreview = function() return noop end,
 	AttachRoute = noop, AttachGear = noop, AttachAuctionSearch = noop, AttachDetailsBar = noop,
@@ -76,9 +85,9 @@ ns.AttachRecipeList()
 native(provider(1, 2))
 native(provider(3, 4))
 stale.recipeList()
-assert(writes == 0 and #timers == 1)
+assert(writes == 0 and queued() == 1)
 flush()
-assert(writes == 1 and #timers == 0 and failures == 0)
+assert(writes == 1 and queued() == 0 and failures == 0)
 local rows = current:GetRootNode():GetNodes()
 assert(rows[1]:GetData().recipeInfo.recipeID == 4 and rows[2]:GetData().recipeInfo.recipeID == 3)
 stale.recipeList()
@@ -87,7 +96,7 @@ assert(writes == 1, "unchanged order should not replace provider")
 native(provider(5, 6))
 visible = false
 flush()
-assert(writes == 1 and #timers == 0)
+assert(writes == 1 and queued() == 0)
 visible = true
 stale.recipeList()
 flush()
@@ -98,10 +107,25 @@ flush()
 assert(failures == 1 and writes == 2)
 stale.recipeList()
 flush()
-assert(writes == 3 and #timers == 0, "guard must recover after setter error")
+assert(writes == 3 and queued() == 0, "guard must recover after setter error")
 ns.settings.bankSafeList = true
 stale.recipeList()
 flush()
 assert(writes == 4 and current:GetRootNode():GetNodes()[1]:GetData().recipeInfo.recipeID == 7)
 assert(activity[#activity] == "native provider restored")
+-- Native order already matches the requested sort: no pointless provider swap.
+ns.settings.bankSafeList = false
+native(provider(10, 9))
+stale.recipeList()
+assert(queued() == 1)
+flush()
+assert(writes == 4 and queued() == 0)
+-- Repeated purchases can supply several successive native providers before the UI draws.
+native(provider(11, 12))
+native(provider(13, 14))
+native(provider(15, 16))
+assert(writes == 4 and queued() == 1)
+flush()
+assert(writes == 5 and current:GetRootNode():GetNodes()[1]:GetData().recipeInfo.recipeID == 16)
+assert(queued() == 0)
 print("Deferred recipe list regression tests passed")
