@@ -66,3 +66,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 ## DE v27
 - Port upstream 1.23.0+ native-row sorting beta from cjber/skillup-forever 1.24.0 (commit 3a495fa65288e8e0afd10a8734fd12f500bf61ba), enabled by default per character. Custom sorting and filtering reposition native recipe rows rather than replacing the shared ScrollBox provider. Preserve fork-only profit, material and skill filters, supplemental preview price/chance and recipe AH search. Expand categories for sorting; native-row layout has the upstream 999-row realization limit. Opt out through settings and reload if the beta has layout issues (legacy replacement can still taint bags). Full client restart required for the new TOC file. In-game verification pending.
 - Local Lua checks: native row layout simulation (sorting by anchors with unchanged provider, restoration), shared plan and callback routing, character settings migration, and syntax checks pass. Client behavior remains unverified.
+
+## DE v28
+- Fix startup regression from DE v27: update the generated ForeverCore runner's expected chunk count to 56 after adding RecipeRows.lua. Add a manifest regression test so a TOC file addition cannot silently mark a complete installation incomplete. Keep the native-row layout and character-specific settings unchanged.

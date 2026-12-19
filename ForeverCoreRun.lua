@@ -11,7 +11,7 @@ host.ForeverCoreHostChunks = nil
 -- The files the package wraps. The client loads no file that is new since it started, so an update made while the
 -- game runs can leave one out: the addon's require gate (ns.ForeverRequire) then stops it with its line, where a
 -- later file would have indexed what the missing one defines.
-if #chunks ~= 55 then
+if #chunks ~= 56 then
 	host.ForeverCoreHostIncomplete = true
 end
 
