@@ -128,7 +128,7 @@ local function DecorateRow(row, elementData)
 			local d = ns.Describe(recipeInfo, ns.SkillContext())
 			local amount = d.net
 			if ns.settings.unlearnedSortMode == "cost" then
-				amount = d.perSkillUp
+				amount = d.perSkillUp or d.net
 			end
 			local profit = amount ~= nil and ns.FormatRowProfit(d, amount) or "|cffaaaaaaN/A|r"
 			local chance = d.chance and ns.FormatRow(d, true)
@@ -152,9 +152,9 @@ local function DecorateRow(row, elementData)
 	if ns.settings.showRowPrices then
 		local amount = d.net
 		if not info.learned and ns.settings.unlearnedSortMode == "cost" then
-			amount = d.perSkillUp
+			amount = d.perSkillUp or d.net
 		elseif (info.learned and ns.settings.sortMode or ns.settings.unlearnedSortMode) ~= "profit" and ns.settings.rowCost == "skillup" and d.perSkillUp ~= nil then
-			amount = d.perSkillUp
+			amount = d.perSkillUp or d.net
 		end
 		local profit = amount ~= nil and ns.FormatRowProfit(d, amount) or "|cffaaaaaaN/A|r"
 		local chance = ns.settings.showRowChance and d.chance and ns.FormatRow(d, true)
@@ -203,7 +203,13 @@ local SORT_KEYS = {
 		return ns.NetCost(recipeInfo.recipeID) or math.huge
 	end,
 	cost = function(recipeInfo, ctx)
-		return ns.Describe(recipeInfo, ctx).perSkillUp or math.huge
+		local d = ns.Describe(recipeInfo, ctx)
+		-- Skill-up candidates always come first. When a recipe cannot grant a point,
+		-- sort by its known per-craft net cost instead of alphabetizing it.
+		if d.perSkillUp ~= nil then
+			return d.perSkillUp
+		end
+		return math.huge, d.net or math.huge
 	end,
 }
 
@@ -364,13 +370,17 @@ end
 ---@param key SkillUpSortKey
 ---@param ctx SkillUpContext?
 local function SortRecipes(list, key, ctx)
-	local keys = {}
+	local keys, fallback = {}, {}
 	for _, data in ipairs(list) do
-		keys[data] = key(data.recipeInfo, ctx)
+		keys[data], fallback[data] = key(data.recipeInfo, ctx)
 	end
 	table.sort(list, function(a, b)
 		if keys[a] ~= keys[b] then
 			return keys[a] < keys[b]
+		end
+		local secondA, secondB = fallback[a] or math.huge, fallback[b] or math.huge
+		if secondA ~= secondB then
+			return secondA < secondB
 		end
 		local order = strcmputf8i(a.recipeInfo.name, b.recipeInfo.name)
 		return order < 0 or (order == 0 and a.recipeInfo.recipeID < b.recipeInfo.recipeID)

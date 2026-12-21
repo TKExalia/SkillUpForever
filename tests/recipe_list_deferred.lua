@@ -152,4 +152,35 @@ ns.settings.profitableOnly = true
 ns.NetCost = function(id) return id == 20 and -10 or 0 end
 plan = ns.PlanRecipeList(source, ns.SkillContext())
 assert(#plan.learned == 1 and plan.learned[1].recipeInfo.recipeID == 20)
+-- At a cap, no recipe has a per-skill-up value. Keep ordering by actual per-craft
+-- profit instead of treating every recipe as an alphabetical tie.
+ns.settings.profitableOnly = false
+ns.settings.sortMode, ns.settings.unlearnedSortMode = "cost", "cost"
+local estimates = {
+	[21] = { net = 100, chance = 0 },
+	[22] = { net = -300, chance = 0 },
+	[23] = { net = -10, chance = 0 },
+	[24] = { chance = 0 },
+	[25] = { net = 0, chance = 0 },
+}
+ns.Describe = function(info) return estimates[info.recipeID] end
+local capped = provider(21, 24, 23, 22, 25)
+local function order(list)
+	local ids = {}
+	for _, data in ipairs(list) do ids[#ids + 1] = data.recipeInfo.recipeID end
+	return table.concat(ids, ",")
+end
+plan = ns.PlanRecipeList(capped, { capped = true })
+assert(order(plan.learned) == "22,23,25,21,24")
+-- A costly recipe that can grant skill must still precede the most profitable grey recipe.
+estimates[21].perSkillUp, estimates[21].chance = 500, .2
+plan = ns.PlanRecipeList(capped, {})
+assert(order(plan.learned) == "21,22,23,25,24")
+-- Apply the identical fallback to native unlearned rows.
+local unknown = CreateTreeDataProvider()
+for _, id in ipairs({ 24, 23, 22, 25 }) do
+	unknown:Insert({ recipeInfo = { recipeID = id, name = tostring(id), learned = false } })
+end
+plan = ns.PlanRecipeList(unknown, { capped = true })
+assert(order(plan.unlearned) == "22,23,25,24")
 print("Deferred recipe list and native-row routing regression tests passed")

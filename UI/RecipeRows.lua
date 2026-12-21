@@ -261,7 +261,7 @@ local function FitUnlearnedRow(button, width)
 		if ns.settings.showRowPrices then
 			local d = ns.Describe(info, ns.SkillContext())
 			local amount = d.net
-			if ns.settings.unlearnedSortMode == "cost" then amount = d.perSkillUp end
+			if ns.settings.unlearnedSortMode == "cost" then amount = d.perSkillUp or d.net end
 			local profit = amount ~= nil and ns.FormatRowProfit(d, amount) or "|cffaaaaaaN/A|r"
 			local chance = d.chance and ns.FormatRow(d, true)
 			short = chance and (chance .. " · " .. profit) or profit

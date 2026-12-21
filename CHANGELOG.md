@@ -80,3 +80,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v31
 - Prefer the normal disenchant source (D) when normal and Salvager estimated values tie, including the Salvager-only selection. S marks only a higher estimated value. No formula or settings changes.
+
+## DE v32
+- Cheapest skill-up sort keeps recipes with a known expected cost per skill-up first, then orders recipes without a skill-up estimate by per-craft profitability (unknown prices last). At a profession cap this becomes profit order without changing the saved sort mode. Apply the same fallback to unlearned recipe price labels. In-game verification pending.

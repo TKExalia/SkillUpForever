@@ -82,3 +82,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v31
 - Normal DE wins an equal-copper tie with Salvager in all resale modes. Test shard-only, crystal-only, and rounded equal estimates alongside boosted outcomes; in-game verification pending. Vendor/auction tie priorities remain unchanged.
+
+## DE v32
+- Cheapest skill-up sort keeps recipes with a known expected cost per skill-up first, then orders recipes without a skill-up estimate by per-craft profitability (unknown prices last). At a profession cap this becomes profit order without changing the saved sort mode. Apply the same fallback to unlearned recipe price labels. In-game verification pending.
