@@ -1786,6 +1786,43 @@ end
 local deOutputs = {}
 local deRequested = {}
 
+local function KnowsDisenchant()
+	if C_SpellBook and C_SpellBook.IsSpellKnown then
+		local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+		local ok, known = pcall(C_SpellBook.IsSpellKnown, 13262, bank)
+		if ok then
+			known = ns.Readable(known)
+			if type(known) == "boolean" then return known end
+		end
+	end
+	if type(IsSpellKnown) == "function" then
+		local ok, known = pcall(IsSpellKnown, 13262)
+		if ok then return ns.Readable(known) == true end
+	end
+	return false
+end
+
+local function OutputBindType(itemID, request)
+	local binding = ns.Readable((select(14, C_Item.GetItemInfo(itemID))))
+	if type(binding) == "number" then return binding end
+	if request and not deRequested[itemID] then
+		deRequested[itemID] = true
+		ns.RequestItemData(itemID)
+	end
+end
+
+local function IsBindOnPickup(binding)
+	return binding == (Enum and Enum.ItemBind and Enum.ItemBind.OnAcquire or 1)
+end
+
+local function DisenchantBindingAllowed(binding)
+	if binding == nil then return false, "Waiting for item binding data" end
+	if IsBindOnPickup(binding) and not KnowsDisenchant() then
+		return false, "Bind on Pickup - requires Disenchant on this character"
+	end
+	return true
+end
+
 -- Provisional Forever hypothesis: +0.5 expected units conditional on a dust/essence
 -- outcome. Do not change the outcome probabilities, shards/crystals, or normal DE.
 local SALVAGER_BONUS = 0.5
@@ -1816,18 +1853,13 @@ local function ExpectedDisenchantTotals(results, getPrice, cut)
 	return normal, salvager, eligible, missing
 end
 
-local function DisenchantValues(output)
+local function DisenchantValues(output, binding)
+	local allowed, reason = DisenchantBindingAllowed(binding)
+	if not allowed then return nil, reason end
 	local buddy = _G.DisenchantBuddy
 	local api = buddy and buddy.API and buddy.API.v1
 	if not api or not api.GetDisenchantResults then return nil, "Disenchant Buddy unavailable" end
 	local itemID = output.itemID
-	if not C_Item.GetItemInfo(itemID) then
-		if not deRequested[itemID] then
-			deRequested[itemID] = true
-			ns.RequestItemData(itemID)
-		end
-		return nil, "Waiting for item data"
-	end
 	local ok, results = pcall(api.GetDisenchantResults, "SkillUpForever", itemID)
 	if not ok then return nil, "Disenchant Buddy API error" end
 	if type(results) ~= "table" or #results == 0 then
@@ -1857,10 +1889,8 @@ function ns.DisenchantBuddySalvagerValue(itemID)
 	local profile = _G.DisenchantBuddy_Profile or {}
 	if profile.ShowAveragePrice == false then return nil end
 	if buddy.IsModifierDown and not buddy.IsModifierDown(profile.Modifier) then return nil end
-	if profile.HideWithoutEnchanting and not (C_SpellBook and C_SpellBook.IsSpellKnown
-		and Enum and Enum.SpellBookSpellBank and C_SpellBook.IsSpellKnown(13262, Enum.SpellBookSpellBank.Player)) then
-		return nil
-	end
+	if profile.HideWithoutEnchanting and not KnowsDisenchant() then return nil end
+	if not DisenchantBindingAllowed(OutputBindType(itemID, false)) then return nil end
 	local ok, results = pcall(api.GetDisenchantResults, addonName, itemID)
 	if not ok or type(results) ~= "table" or #results == 0 then return nil end
 	local _, boosted, eligible, missing = ExpectedDisenchantTotals(results, function(material)
@@ -1875,6 +1905,9 @@ function ns.CraftSaleValues(recipeID, mode)
  local output = ns.RecipeOutput(recipeID)
  if not output then return {} end
  local values = {}
+ local binding
+ if mode ~= "vendor" then binding = OutputBindType(output.itemID, true) end
+ local auctionAllowed = binding ~= nil and not IsBindOnPickup(binding)
  local function value(copper, source)
   if copper == nil then return nil end
   return { copper = copper * output.quantity, source = source, quantity = output.quantity }
@@ -1884,15 +1917,19 @@ function ns.CraftSaleValues(recipeID, mode)
   values.vendor = sell and sell > 0 and value(sell, "vendor") or nil
  end
  if not mode or mode == "highest" or mode == "highest_salvager" or mode == "auction" then
-  local ah = AuctionPrice(output.itemID)
-  values.auction = ah and ah.copper > 0 and value(ah.copper * (1 - AUCTION_CUT), "auction") or nil
+  if auctionAllowed then
+   local ah = AuctionPrice(output.itemID)
+   values.auction = ah and ah.copper > 0 and value(ah.copper * (1 - AUCTION_CUT), "auction") or nil
+  else
+   values.auctionReason = IsBindOnPickup(binding) and "Bind on Pickup - cannot auction" or "Waiting for item binding data"
+  end
  end
  if not mode or mode == "highest" or mode == "noauction" or mode == "disenchant"
   or mode == "salvager" or mode == "highest_salvager" or mode == "noauction_salvager" then
-  values.disenchant, values.disenchantReason, values.salvager, values.salvagerReason = DisenchantValues(output)
+  values.disenchant, values.disenchantReason, values.salvager, values.salvagerReason = DisenchantValues(output, binding)
   values.salvagerReason = values.salvagerReason or values.disenchantReason
  end
- if mode == "sale" then
+ if mode == "sale" and auctionAllowed then
   values.sale = value(TradeSkillMasterSale(output.itemID), "sale")
  end
  return values
@@ -1938,7 +1975,8 @@ end
 -- Shared per-craft comparison text for learned and unlearned detail panes.
 function ns.CraftProfitText(recipeID, cost)
  local values = ns.CraftSaleValues(recipeID)
- local function profit(v)
+ local function profit(v, reason)
+  if not v and reason then return "|cffaaaaaa" .. reason .. "|r" end
   if not cost or not v then return "|cffaaaaaaNo price data|r" end
   local amount = v.copper - cost
   if amount == 0 then return ns.FormatNet(0, false) end
@@ -1949,9 +1987,9 @@ function ns.CraftProfitText(recipeID, cost)
  local lines = {
   "To craft: " .. (cost and ns.FormatNet(cost, false) or "|cffaaaaaaNo price data|r"),
   "Vendor profit: " .. profit(values.vendor),
-  "Auction profit: " .. profit(values.auction),
-  "Disenchant profit: " .. profit(values.disenchant),
-  "Disenchant with Salvager profit: " .. profit(values.salvager),
+  "Auction profit: " .. profit(values.auction, values.auctionReason),
+  "Disenchant profit: " .. profit(values.disenchant, values.disenchantReason),
+  "Disenchant with Salvager profit: " .. profit(values.salvager, values.salvagerReason),
   "Best normal profit" .. (best and " (" .. names[best.source] .. ")" or "") .. ": " .. profit(best),
  }
  if ns.settings.craftValue ~= "highest" then
@@ -2201,6 +2239,16 @@ function ns.InitPrices()
 			end
 		end
 	end)
+	local knewDisenchant = KnowsDisenchant()
+	local function DisenchantChanged()
+		local known = KnowsDisenchant()
+		if known ~= knewDisenchant then
+			knewDisenchant = known
+			return "prices"
+		end
+	end
+	ns.WhenEvent("SPELLS_CHANGED", DisenchantChanged)
+	ns.WhenEvent("SKILL_LINES_CHANGED", DisenchantChanged)
 	ns.WhenEvent("SKILL_LINES_CHANGED", function()
 		return ProfessionsChanged() and "professions" or nil
 	end)

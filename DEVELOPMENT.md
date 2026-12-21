@@ -85,3 +85,6 @@ Upstream updates: import into a separate branch, compare against the baseline an
 
 ## DE v32
 - Cheapest skill-up sort keeps recipes with a known expected cost per skill-up first, then orders recipes without a skill-up estimate by per-craft profitability (unknown prices last). At a profession cap this becomes profit order without changing the saved sort mode. Apply the same fallback to unlearned recipe price labels. In-game verification pending.
+
+## DE v33
+- Exclude Bind on Pickup output disenchant and Salvager resale values unless this character knows Disenchant (spell 13262). Tradeable output can still be valued for disenchanting on an alt. Exclude Auction House and regional sale estimates for BoP outputs, even if a price addon has stale quotes. Wait for binding data and reprice on item-data arrival; invalidate on changes to Disenchant knowledge. Suppress the fork's extra Salvager item-tooltip estimate for BoP items on non-enchanters. In-game verification pending.
