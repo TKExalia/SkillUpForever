@@ -16,7 +16,8 @@ local function queued()
 end
 ScrollBoxConstants = { RetainScrollPosition = 1 }
 C_TradeSkillUI = { IsTradeSkillLinked = function() return false end, IsTradeSkillGuild = function() return false end }
-ScrollUtil = { AddInitializedFrameCallback = noop }
+local initialized
+ScrollUtil = { AddInitializedFrameCallback = function(_, fn) initialized = fn end }
 EventRegistry = { RegisterCallback = noop }
 CreateFrame = function()
 	return setmetatable({ SetScript = function(self, script, fn)
@@ -129,12 +130,15 @@ flush()
 assert(writes == 5 and current:GetRootNode():GetNodes()[1]:GetData().recipeInfo.recipeID == 16)
 assert(queued() == 0)
 -- The new mode must route every refresh to the native-row controller, never SetDataProvider.
-local nativeChanges, invalidations = 0, 0
+local nativeChanges, invalidations, frameChanges = 0, 0, 0
 ns.settings.sortGameRows = true
 ns.AttachRecipeRows = function()
 	return {
 		OnProviderChanged = function() nativeChanges = nativeChanges + 1 end,
-		OnFrameChanged = noop,
+		OnFrameChanged = function(row)
+			assert(row == "native row")
+			frameChanges = frameChanges + 1
+		end,
 		Invalidate = function() invalidations = invalidations + 1 end,
 	}
 end
@@ -143,6 +147,16 @@ native(provider(17, 18))
 stale.recipeList()
 flush()
 assert(writes == 5 and nativeChanges == 1 and invalidations == 1)
+-- A native initialized frame must be queued, not measured or decorated in
+-- this callback. A dummy row would fail the old direct decoration path.
+initialized(nil, "native row", { GetData = function() error("must not inspect data inside native callback") end })
+assert(frameChanges == 1 and writes == 5)
+-- Report a transient build failure without altering the saved sort mode.
+ns.settings.sortMode = "cost"
+ns.Print = noop
+ns.SetOption = function() error("sort mode must not be changed on failure") end
+ns.ReportRecipeListFailure("mock failure")
+assert(ns.settings.sortMode == "cost")
 -- The shared plan still exposes sorted native nodes and profit filtering.
 local source = provider(20, 19)
 local plan = ns.PlanRecipeList(source, ns.SkillContext())

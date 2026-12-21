@@ -641,10 +641,6 @@ function ns.AttachRecipeRows(page, recipeList)
 			if wasParked or insetsChanged or checkBlizzardLayout then
 				ns.SetRecipeRowInView(row, true, topClip, bottomClip)
 			end
-			if staleDecorateRows[row] then
-				staleDecorateRows[row] = nil
-				ns.DecorateRecipeRow(row, node)
-			end
 		end)
 
 		local dividerShown = false
@@ -725,20 +721,28 @@ function ns.AttachRecipeRows(page, recipeList)
 	end
 
 	local function FlushRedecorate()
-		if not redecoratePending then
-			return
-		end
+		local all = redecoratePending
 		redecoratePending = false
-		for _, button in ipairs(unlearnedPool) do
-			button.fittedData = nil
-			if button:IsShown() then
-				FitUnlearnedRow(button, cachedVpWidth)
+		if all then
+			for _, button in ipairs(unlearnedPool) do
+				button.fittedData = nil
+				if button:IsShown() then
+					FitUnlearnedRow(button, cachedVpWidth)
+				end
 			end
 		end
+		if not all and next(staleDecorateRows) == nil then
+			return
+		end
 		box:ForEachFrame(function(row, node)
+			if not (all or staleDecorateRows[row]) then
+				return
+			end
 			if parkedRows[row] then
 				staleDecorateRows[row] = true
 			elseif node and node.GetData then
+				-- Resolve the current node, not the one from an initialization
+				-- callback: the same native frame may have been recycled already.
 				staleDecorateRows[row] = nil
 				ns.DecorateRecipeRow(row, node)
 			end
@@ -955,17 +959,15 @@ function ns.AttachRecipeRows(page, recipeList)
 	end
 
 	---@param offset number
-	---@param fromScrollBar? boolean
-	local function SetScrollOffset(offset, fromScrollBar)
+	local function SetScrollOffset(offset)
 		local clamped = math.max(0, math.min(offset, maxScroll))
 		if math.abs(clamped - scrollOffset) < 0.01 then
 			return
 		end
 		scrollOffset = clamped
-		if not fromScrollBar then
-			SyncScrollBar(cachedVh)
-		end
-		LayoutRows(cachedVh, cachedVpWidth, blizzardLaidOut)
+		-- Keep scrolling on the same settled-layout path, particularly if the
+		-- native provider is being reassigned or its extent has just changed.
+		ScheduleFlush()
 	end
 
 	---@param _ Frame
@@ -974,7 +976,7 @@ function ns.AttachRecipeRows(page, recipeList)
 		if not active or maxScroll <= 0 then
 			return
 		end
-		SetScrollOffset(scrollOffset - delta * WHEEL_STEP, false)
+		SetScrollOffset(scrollOffset - delta * WHEEL_STEP)
 	end
 
 	box:HookScript("OnMouseWheel", OnWheel)
@@ -983,7 +985,7 @@ function ns.AttachRecipeRows(page, recipeList)
 		if syncingScrollBar or not active then
 			return
 		end
-		SetScrollOffset(percentage * maxScroll, true)
+		SetScrollOffset(percentage * maxScroll)
 	end, callbackOwner)
 
 	-- Reveal a recipe the client selects when it sits outside the viewport (e.g. opened from a link or route),
@@ -1007,14 +1009,9 @@ function ns.AttachRecipeRows(page, recipeList)
 		end
 		pendingRevealID = recipeInfo.recipeID
 		pendingRevealFav = recipeInfo.favoritesInstance == true
-		if active and not planDirty and not flushPending and items then
-			if ApplyPendingReveal(cachedVh) then
-				SyncScrollBar(cachedVh)
-				LayoutRows(cachedVh, cachedVpWidth, blizzardLaidOut)
-			end
-		else
-			ScheduleFlush()
-		end
+		-- The native selection callback may run inside a protected recipe or
+		-- bank-driven refresh. Never mutate geometry or decorate rows here.
+		ScheduleFlush()
 	end, callbackOwner)
 
 	-- ScrollBox fires OnUpdate/OnLayout whenever Blizzard runs Update/FullUpdate (new rows, collapse toggle, resize).
@@ -1073,9 +1070,13 @@ function ns.AttachRecipeRows(page, recipeList)
 		OnProviderChanged = function()
 			planDirty = true
 			blizzardLaidOut = true
+			redecoratePending = true
 			ScheduleFlush()
 		end,
-		OnFrameChanged = function()
+		OnFrameChanged = function(row)
+			if row then
+				staleDecorateRows[row] = true
+			end
 			blizzardLaidOut = true
 			ScheduleFlush()
 		end,

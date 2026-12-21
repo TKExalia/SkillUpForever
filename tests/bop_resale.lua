@@ -7,7 +7,7 @@ C_SpellBook = { IsSpellKnown = function(id, bank)
 	return knows
 end }
 C_Item = { GetItemInfo = function(id)
-	if bindings[id] == nil then return nil end
+	if bindings[id] == nil and id ~= 5 then return nil end
 	return "Test item", nil, 2, 30, 20, nil, nil, 1, nil, nil, 100, 4, 1, bindings[id]
 end }
 Auctionator = { API = { v1 = {
@@ -62,9 +62,25 @@ knows = false
 assert(events.SPELLS_CHANGED[1]() == "prices")
 local pending = ns.CraftSaleValues(4)
 assert(not pending.auction and not pending.disenchant and pending.disenchantReason:find("binding data"))
-assert(requests[4] and requests[4] <= 2) -- sell and binding may each request item data
+assert(requests[4] == 1, "sell and binding should share a single request")
 bindings[4] = 2
 events.GET_ITEM_INFO_RECEIVED[1](4, true)
 assert(changed == 1)
 assert(ns.CraftSaleValues(4).disenchant.copper == 1900)
-print("Bind on Pickup valuation tests passed")
+-- A success notification without actual binding data should not start
+-- another list refresh; an unrelated future refresh can retry the request.
+local unresolved = ns.CraftSaleValues(5)
+assert(unresolved.vendor.copper == 200 and not unresolved.auction and not unresolved.disenchant)
+assert(requests[5] == 1)
+events.GET_ITEM_INFO_RECEIVED[1](5, true)
+assert(changed == 1, "unresolved binding must not trigger endless repricing")
+ns.CraftSaleValues(5)
+assert(requests[5] == 2)
+events.GET_ITEM_INFO_RECEIVED[1](5, false)
+assert(changed == 1)
+ns.CraftSaleValues(5)
+assert(requests[5] == 3)
+bindings[5] = 2
+events.GET_ITEM_INFO_RECEIVED[1](5, true)
+assert(changed == 2 and ns.CraftSaleValues(5).disenchant.copper == 1900)
+print("Bind on Pickup valuation and item-data refresh tests passed")

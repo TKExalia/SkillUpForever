@@ -2,7 +2,7 @@
 local ns = { settings = { priceSource = "auctionator", craftValue = "highest" }, Readable = function(v) return v end }
 local prices = { [10940] = 100, [10938] = 300, [10978] = 1000, [20725] = 2000, [11083] = 1, [90001] = 200, [90002] = 500, [90003] = 150 }
 Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return prices[id] end } } }
-C_Item = { GetItemInfo = function(id) return "Item " .. id, nil, 2, 20, nil, nil, nil, nil, nil, nil, 125, 4 end }
+C_Item = { GetItemInfo = function(id) return "Item " .. id, nil, 2, 20, nil, nil, nil, nil, nil, nil, 125, 4, 1, 2 end }
 local function result(id, probability, min, max)
     return { itemId = id, probability = probability, minQuantity = min, maxQuantity = max }
 end

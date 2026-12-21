@@ -86,3 +86,9 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v33
 - Exclude Bind on Pickup output disenchant and Salvager resale values unless this character knows Disenchant (spell 13262). Tradeable output can still be valued for disenchanting on an alt. Exclude Auction House and regional sale estimates for BoP outputs, even if a price addon has stale quotes. Wait for binding data and reprice on item-data arrival; invalidate on changes to Disenchant knowledge. Suppress the fork's extra Salvager item-tooltip estimate for BoP items on non-enchanters. In-game verification pending.
+
+## DE v34
+- Defer native-row initialization decoration, selection reveal and scroll layout to the coalesced addon-owned next-frame pass. Resolve recycled rows against their current native nodes and defer parked-row decoration until visible; retain the native provider and custom sorting/filter settings.
+- Keep the selected custom sort on a failed list build and record the error in the diagnostics instead of switching the saved sort to Blizzard order.
+- Coalesce output binding and vendor-price item requests; a successful item-data notification only invalidates binding-dependent resale values once binding data is readable.
+- Repair the Salvager test fixture for DE33's binding-aware valuation, expand native layout and item-data regression coverage, and run the Lua regression suite before packaging on CI. Candidate taint/flicker mitigation; in-game verification pending.

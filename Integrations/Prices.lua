@@ -415,6 +415,8 @@ end
 -- item, from any addon, on opening bags, at a merchant or as players come into view.
 ---@type table<integer, number|false>
 local awaitingSell = {}
+-- One item-data request can satisfy both the vendor quote and output binding.
+local deRequested = {}
 
 -- Live vendor sell price wins, including zero. Bundled prices cover uncached
 -- outputs while the item-data request and eventual refresh are still pending.
@@ -425,7 +427,9 @@ local function SellPrice(itemID)
 	local bundled = ns.ItemSellPrices and ns.ItemSellPrices[itemID]
 	if sell == nil and awaitingSell[itemID] == nil then
 		awaitingSell[itemID] = bundled or false
-		ns.RequestItemData(itemID)
+		if not deRequested[itemID] then
+			ns.RequestItemData(itemID)
+		end
 	end
 	if sell == nil then
 		return bundled
@@ -1784,7 +1788,6 @@ end
 ---@return SkillUpValue?
 ---@return boolean?
 local deOutputs = {}
-local deRequested = {}
 
 local function KnowsDisenchant()
 	if C_SpellBook and C_SpellBook.IsSpellKnown then
@@ -1807,7 +1810,9 @@ local function OutputBindType(itemID, request)
 	if type(binding) == "number" then return binding end
 	if request and not deRequested[itemID] then
 		deRequested[itemID] = true
-		ns.RequestItemData(itemID)
+		if awaitingSell[itemID] == nil then
+			ns.RequestItemData(itemID)
+		end
 	end
 end
 
@@ -2289,8 +2294,11 @@ function ns.InitPrices()
 		local used = awaitingSell[itemID]
 		awaitingSell[itemID] = nil
 		local sell = success and ns.Readable((select(11, C_Item.GetItemInfo(itemID))))
-		-- DE data can arrive even when the vendor quote was never requested or did not change.
-		if not (requestedDE and success) and (used == nil or sell == nil or sell == used) then
+		-- Success alone does not guarantee the binding field is available.
+		-- Repricing still-unknown bindings can create a request / redraw loop.
+		-- Reprice when the binding is actually readable, even if sell is unchanged.
+		local bindingArrived = requestedDE and success and OutputBindType(itemID, false) ~= nil
+		if not bindingArrived and (used == nil or sell == nil or sell == used) then
 			return nil
 		end
 		repricedItems[itemID] = true

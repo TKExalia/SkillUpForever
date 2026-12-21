@@ -10,6 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install Lua
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - name: Run regression tests
+        run: |
+          set -e
+          for test in tests/*.lua; do
+            lua5.1 "$test"
+          done
       - name: Package tracked addon files
         run: |
           test -f SkillUpForever.toc

@@ -622,12 +622,12 @@ ns.MayReorderRecipeList = MayReorder
 
 ---@param err unknown
 local function ReportBuildFailure(err)
-	if ns.settings.sortMode ~= "blizzard" then
-		ns.SetOption("sortMode", "blizzard")
-		ns.Print(string.format(L["sorting failed and has been turned off: %s"], tostring(err)))
-	elseif not warned then
+	ns.DebugListChange("recipe list build failed: " .. tostring(err))
+	-- Preserve the requested custom sort after a transient failure. The next
+	-- invalidation retries the current settings rather than switching to Blizzard order.
+	if not warned then
 		warned = true
-		ns.Print(string.format(L["listing unlearned recipes failed: %s"], tostring(err)))
+		ns.Print("Recipe list refresh failed; custom sorting settings retained. " .. tostring(err))
 	end
 end
 
@@ -799,8 +799,13 @@ function ns.AttachRecipeList()
 	-- No iterateExisting: it calls back as (frame, data), not (owner, frame, data),
 	-- and the list is still empty when Blizzard_Professions finishes loading.
 	ScrollUtil.AddInitializedFrameCallback(recipeList.ScrollBox, function(_, row, elementData)
-		DecorateRow(row, elementData)
-		if recipeRows then recipeRows.OnFrameChanged() end
+		if recipeRows then
+			-- Native initialization may still be assigning the provider or measuring
+			-- ScrollBox. Defer decoration together with the custom row layout.
+			recipeRows.OnFrameChanged(row)
+		else
+			DecorateRow(row, elementData)
+		end
 	end, ns)
 	recipeList.ScrollBox:RegisterCallback("OnDataProviderReassigned", function()
 		if not replacing then
