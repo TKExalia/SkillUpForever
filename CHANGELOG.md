@@ -92,3 +92,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 - Keep the selected custom sort on a failed list build and record the error in the diagnostics instead of switching the saved sort to Blizzard order.
 - Coalesce output binding and vendor-price item requests; a successful item-data notification only invalidates binding-dependent resale values once binding data is readable.
 - Repair the Salvager test fixture for DE33's binding-aware valuation, expand native layout and item-data regression coverage, and run the Lua regression suite before packaging on CI. Candidate taint/flicker mitigation; in-game verification pending.
+
+## DE v35
+- Hover over Create All to see its estimated total crafting time and the number of crafts. Use the native page's craftable count and the recipe spell's cast time, not the number of items produced. The tooltip reads on hover and leaves the native craft action and error tooltip untouched. Times exclude delays and interruptions; in-game verification pending.

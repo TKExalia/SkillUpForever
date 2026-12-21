@@ -174,12 +174,62 @@ local function OnRecipeSelected(_, info)
 	Refresh()
 end
 
+-- The Crafting page uses GetCraftableCount for both its Create All label
+-- and the actual batch. Read that same count on hover rather than parsing
+-- the localized label, using the output stack size, or changing the action.
+local function CraftAllTime(page)
+	local ok, count, castTime = pcall(function()
+		local info = ns.Readable(page.SchematicForm:GetRecipeInfo())
+		local recipeID = info and ns.Readable(info.recipeID)
+		if not recipeID or ns.Readable(info.learned) ~= true then return end
+		local amount = ns.Readable(page:GetCraftableCount())
+		local spell = ns.Readable(C_Spell.GetSpellInfo(recipeID))
+		return amount, spell and ns.Readable(spell.castTime)
+	end)
+	if not ok or type(count) ~= "number" or type(castTime) ~= "number"
+		or count < 1 or count % 1 ~= 0 or castTime <= 0 then
+		return nil
+	end
+	-- SpellInfo reports milliseconds per cast. Round the completed batch up
+	-- to a whole second; exclude latency, interruptions and cooldowns.
+	local seconds = math.ceil(count * castTime / 1000)
+	if seconds ~= seconds or seconds == math.huge then return nil end
+	local h = math.floor(seconds / 3600)
+	local m = math.floor(seconds / 60) % 60
+	local sec = seconds % 60
+	local duration = h > 0 and ("%dh %02dm %02ds"):format(h, m, sec)
+		or m > 0 and ("%dm %02ds"):format(m, sec)
+		or ("%ds"):format(sec)
+	return duration, count
+end
+
+local timeTooltipButtons = setmetatable({}, { __mode = "k" })
+function ns.AttachCraftAllTimeTooltip(page)
+	local button = page and page.CreateAllButton
+	if not button or timeTooltipButtons[button] then return end
+	timeTooltipButtons[button] = true
+	-- Use an addon-owned tooltip and passive hover hooks. Do not change the
+	-- native click script, recipe selection, button fields or disabled tooltip.
+	button:HookScript("OnEnter", function(self)
+		if not self:IsEnabled() or not self:IsVisible() or ns.IsRecipePreviewShown() then return end
+		local duration, count = CraftAllTime(page)
+		if not duration then return end
+		local tooltip = ns.OwnTooltip(self, "ANCHOR_TOP")
+		tooltip:SetText("Estimated total time: " .. duration)
+		tooltip:AddLine(("%d %s"):format(count, count == 1 and "craft" or "crafts"))
+		tooltip:Show()
+	end)
+	button:HookScript("OnLeave", ns.HideOwnedTooltip)
+	button:HookScript("OnHide", ns.HideOwnedTooltip)
+end
+
 -- Parent the bar to the schematic so it shares the native recipe's visibility when the preview replaces it.
 -- Its anchors follow the client's name and reagents.
 function ns.AttachDetailsBar()
 	local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
 	---@cast page SkillUpCraftingPage
 	local form = page and page.SchematicForm
+	ns.AttachCraftAllTimeTooltip(page)
 	if frame or not form then
 		return
 	end
