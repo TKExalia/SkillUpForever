@@ -40,7 +40,7 @@ local s, lines = details()
 assert(not s and lines == "Source unknown")
 hint = "Install provider"
 s, lines = details()
-assert(lines:find(hint, 1, true))
+assert(lines == "Source unknown", "recipe details must not advertise other addons")
 hint = nil
 nativeText = "Quest: Native source"
 s, lines = details()

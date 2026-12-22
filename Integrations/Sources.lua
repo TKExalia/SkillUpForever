@@ -512,6 +512,16 @@ function ns.RecipeLearningDetails(info, profession)
 	local recipeID = info.recipeID
 	local source = info.skillUpUnlearned or (profession and ns.LearnSource(profession, recipeID))
 	local catalogue = C.Recipe(recipeID)
+	local db = ns.ForeverDBSources
+	local dbRecipe = db and db.Recipe(recipeID)
+	if not source and dbRecipe then
+		local skill = dbRecipe.learnAt and (dbRecipe.learnAt + (profession and profession.modifier or 0)) or 0
+		if dbRecipe.trainers and #dbRecipe.trainers > 0 then
+			source = { kind = "trainer", skill = skill }
+		elseif dbRecipe.recipeItems and dbRecipe.recipeItems[1] then
+			source = { kind = "scroll", itemID = dbRecipe.recipeItems[1], skill = skill }
+		end
+	end
 	if not source and catalogue and catalogue.item then
 		source = { kind = "scroll", itemID = catalogue.item, skill = (catalogue.skill or 0) }
 		if catalogue.skill and profession then
@@ -527,6 +537,10 @@ function ns.RecipeLearningDetails(info, profession)
 	end
 	local function ItemLabel(itemID)
 		local name = ns.Readable(C_Item.GetItemNameByID(itemID))
+		if not name and db then
+			local entity = db.Entity("i" .. itemID)
+			name = entity and entity.name
+		end
 		if not name and not learningItemRequests[itemID] then
 			learningItemRequests[itemID] = true
 			ns.RequestItemData(itemID)
@@ -552,7 +566,88 @@ function ns.RecipeLearningDetails(info, profession)
 		Add(label .. ": " .. npc.name .. (where.label and (" (" .. ns.LocationText(where) .. ")") or ""))
 		return true
 	end
-	if source and source.kind == "trainer" and profession then
+	-- Prefer the already-installed ForeverDB for the learning-source panel.
+	-- Keep this display-only: do not alter profitability, the planner's prices,
+	-- the recipe list, or its Questie/AtlasLoot routing data.
+	local dbCount, dbTrainer, dbPattern = 0, false, false
+	local function AddDBEntity(label, key)
+		if not db or dbCount >= 5 then return false end
+		local entity = db.Entity(key)
+		if not entity then return false end
+		local name = entity.name
+		if entity.side == "A" then
+			name = name .. " (" .. (_G.FACTION_ALLIANCE or "Alliance") .. ")"
+		elseif entity.side == "H" then
+			name = name .. " (" .. (_G.FACTION_HORDE or "Horde") .. ")"
+		end
+		local line = label .. ": " .. name .. (entity.location and (" (" .. entity.location .. ")") or "")
+		if not seen[line] then
+			Add(line)
+			dbCount = dbCount + 1
+		end
+		return true
+	end
+	if db then
+		local trainers = dbRecipe and dbRecipe.trainers
+		if (not trainers or #trainers == 0) and source and source.kind == "trainer" and C.RecipeTrainers then
+			trainers = C.RecipeTrainers(recipeID)
+		end
+		-- Prefer named trainers on this character's side. Other-faction
+		-- trainers remain explicitly labelled when they are the only evidence.
+		local side = UnitFactionGroup and ns.PlayerSide()
+		for pass = 1, 2 do
+			for _, npcID in ipairs(trainers or {}) do
+				local entity = db.Entity("c" .. npcID)
+				local usable = entity and (not entity.side or entity.side == "AH" or entity.side == side)
+				if entity and ((pass == 1 and usable) or (pass == 2 and not usable)) then
+					dbTrainer = AddDBEntity(L["Trainer"], "c" .. npcID)
+					if dbTrainer then break end
+				end
+			end
+			if dbTrainer then break end
+		end
+		local patterns, recorded = {}, {}
+		local function Pattern(id)
+			if id and not recorded[id] then
+				recorded[id] = true
+				patterns[#patterns + 1] = id
+			end
+		end
+		Pattern(source and source.itemID)
+		for _, itemID in ipairs(dbRecipe and dbRecipe.recipeItems or {}) do Pattern(itemID) end
+		Pattern(catalogue and catalogue.item)
+		for _, itemID in ipairs(patterns) do
+			local item = db.ItemSources(itemID)
+			if item then
+				local before = dbCount
+				-- Only name an alternative pattern if there are concrete
+				-- sources for it; place its title before those sources.
+				local firstLine = #lines + 1
+				for _, npcID in ipairs(item.vendors or {}) do
+					AddDBEntity(L["Sold by"], "c" .. npcID)
+					if dbCount >= 5 then break end
+				end
+				for _, questID in ipairs(item.quests or {}) do
+					AddDBEntity(L["Quest"], "q" .. questID)
+					if dbCount >= 5 then break end
+				end
+				for _, drop in ipairs(item.drops or {}) do
+					if type(drop.source) == "string" then
+						AddDBEntity(L["Dropped by"], drop.source)
+					end
+					if dbCount >= 5 then break end
+				end
+				if dbCount > before then
+					if not source or source.itemID ~= itemID then
+						table.insert(lines, firstLine, string.format(L["%s: %s"], L["Recipe item"], ItemLabel(itemID)))
+					end
+					dbPattern = true
+					break -- like the catalogue, show the first evidenced pattern
+				end
+			end
+		end
+	end
+	if not dbTrainer and source and source.kind == "trainer" and profession then
 		local trainer = ns.NearestRecipeTrainer(profession, recipeID)
 		if trainer then
 			AddNPCLine(L["Nearest trainer"], trainer)
@@ -571,12 +666,12 @@ function ns.RecipeLearningDetails(info, profession)
 			world = ns.WorldDrops and ns.WorldDrops[itemID] or false,
 		}
 	end
-	if catalogue then
+	if catalogue and not dbPattern then
 		if catalogue.item and source and catalogue.item ~= source.itemID then
 			Add(string.format(L["%s: %s"], L["Recipe item"], ItemLabel(catalogue.item)))
 		end
 		-- Bound the detail panel height for recipes with many possible sources.
-		local count = 0
+		local count = dbCount
 		local function AddNPCs(label, ids, isDrop)
 			for _, entry in ipairs(ids or {}) do
 				if count >= 5 then break end
@@ -593,12 +688,9 @@ function ns.RecipeLearningDetails(info, profession)
 			end
 		end
 		AddNPCs(L["Dropped by"], catalogue.drops, true)
-		if catalogue.world then Add(L["World drop"]) end
 	end
+	if catalogue and catalogue.world then Add(L["World drop"]) end
 	if #lines == 0 then Add(L["Source unknown"]) end
-	-- A generic category/unknown source is honest, and the provider hint gives
-	-- the player a way to get more details if the data is not available.
-	if #lines == 1 and C.Hint then Add(C.Hint(false)) end
 	return source, lines
 end
 
