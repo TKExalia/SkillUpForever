@@ -208,12 +208,16 @@ local function MaskNativeContent(page)
 	SetMasked(page.CreateMultipleInputBox, true)
 end
 
-local function ItemName(itemID)
-	local name = ns.Readable(C_Item.GetItemNameByID(itemID))
-	if not name and not requestedItems[itemID] then
+local function RequestPreviewItemData(itemID)
+	if not requestedItems[itemID] then
 		requestedItems[itemID] = true
 		ns.RequestItemData(itemID)
 	end
+end
+
+local function ItemName(itemID)
+	local name = ns.Readable(C_Item.GetItemNameByID(itemID))
+	if not name then RequestPreviewItemData(itemID) end
 	return name or string.format(L["item %d"], itemID)
 end
 
@@ -240,10 +244,67 @@ local function MatchFont(text, source)
 	end
 end
 
+-- These are our own display buttons, not the native schematic or its transaction.
+-- Use the standard GameTooltip item pipeline and modified-item click handler so
+-- item-aware addons see the same item identity as they do for learned recipes.
+local function PreviewItemLink(self)
+	if self.itemID then
+		return ns.Readable((select(2, C_Item.GetItemInfo(self.itemID))))
+	end
+end
+
+local function HideItemTooltip(self)
+	if ns.Usable(GameTooltip) and GameTooltip:IsOwned(self) then
+		GameTooltip:Hide()
+	end
+end
+
+local function ShowItemTooltip(self)
+	if not ns.Usable(GameTooltip) or not (self.itemID or self.spellID) then return end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	local link = PreviewItemLink(self)
+	if link then
+		GameTooltip:SetHyperlink(link)
+	elseif self.itemID then
+		GameTooltip:SetItemByID(self.itemID)
+	elseif self.spellID then
+		GameTooltip:SetSpellByID(self.spellID)
+	end
+	GameTooltip:Show()
+end
+
+function ns.WirePreviewItem(widget)
+	if not widget.GetItemID then
+		widget.GetItemID = function(self) return self.itemID end
+	end
+	if not widget.GetItemLink then widget.GetItemLink = PreviewItemLink end
+	widget:EnableMouse(true)
+	widget:SetMouseMotionEnabled(true)
+	widget:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	widget:SetScript("OnEnter", ShowItemTooltip)
+	widget:SetScript("OnLeave", HideItemTooltip)
+	widget:SetScript("OnHide", HideItemTooltip)
+	widget:SetScript("OnClick", function(self)
+		local link = PreviewItemLink(self)
+		if link then HandleModifiedItemClick(link) end
+	end)
+end
+
+function ns.BindPreviewItem(row, itemID, spellID)
+	local link = itemID and ns.Readable((select(2, C_Item.GetItemInfo(itemID))))
+	for _, widget in ipairs({ row, row.Button }) do
+		local changed = widget.itemID ~= itemID or widget.spellID ~= spellID or widget.itemLink ~= link
+		widget.itemID, widget.spellID, widget.itemLink = itemID, spellID, link
+		if changed and ns.Usable(GameTooltip) and GameTooltip:IsOwned(widget) then
+			if itemID or spellID then ShowItemTooltip(widget) else HideItemTooltip(widget) end
+		end
+	end
+	if itemID and not link then RequestPreviewItemData(itemID) end
+end
+
 local function ItemRow(parent, output)
 	local row = CreateFrame("Button", nil, parent) --[[@as SkillUpPreviewItem]]
-	-- Use the native item artwork and font templates on our own display widgets. The outer row
-	-- owns the tooltip, and no native crafting or reagent-navigation scripts are attached.
+	-- Use native artwork, but replace interaction scripts on our own display widgets only.
 	local icon
 	if output then
 		icon = CreateFrame("Button", nil, row, "ProfessionsOutputButtonTemplate") --[[@as SkillUpPreviewIcon]]
@@ -261,21 +322,9 @@ local function ItemRow(parent, output)
 		row:SetHeight(icon:GetHeight())
 	end
 	icon:SetPoint(output and "TOPLEFT" or "LEFT")
-	icon:EnableMouse(false)
-	icon:SetMouseMotionEnabled(false)
 	row.Button = icon
-	row:SetMouseMotionEnabled(true)
-	row:SetScript("OnEnter", function()
-		local tooltip = ns.OwnTooltip(row, "ANCHOR_RIGHT")
-		if row.itemID then
-			tooltip:SetItemByID(row.itemID)
-		elseif row.spellID then
-			tooltip:SetSpellByID(row.spellID)
-		end
-		tooltip:Show()
-	end)
-	row:SetScript("OnLeave", ns.HideOwnedTooltip)
-	row:SetScript("OnHide", ns.HideOwnedTooltip)
+	ns.WirePreviewItem(row)
+	ns.WirePreviewItem(icon)
 	return row
 end
 
@@ -329,8 +378,7 @@ local function Refresh()
 	preview.Body:SetWidth(width)
 	body:SetWidth(math.max(1, width - CONTENT_LEFT))
 	local output = ns.RecipeOutput(recipeID)
-	outputRow.itemID = output and output.itemID
-	outputRow.spellID = recipeID
+	ns.BindPreviewItem(outputRow, output and output.itemID, recipeID)
 	local icon = output and C_Item.GetItemIconByID(output.itemID) or C_Spell.GetSpellTexture(recipeID)
 	local quality = output and ns.Readable(C_Item.GetItemQualityByID(output.itemID)) or 0
 	local quantityMin, quantityMax = output and output.quantityMin, output and output.quantityMax
@@ -340,7 +388,7 @@ local function Refresh()
 		quantityMin or 1,
 		quantityMax or 1,
 		icon or 134400,
-		outputRow.itemID,
+		outputRow.itemLink or outputRow.itemID,
 		quality
 	)
 	if output and not quantityMax and output.quantity > 1 then
@@ -388,20 +436,10 @@ local function Refresh()
 	end
 	headerHeight = math.max(OUTPUT_ICON_SIZE, headerHeight)
 
-	local source = ctx and ns.LearnSource(ctx, recipeID)
-	local learn = source and ns.LearnSourceText(source)
- preview.SearchRecipe:SetShown(source ~= nil and source.itemID ~= nil and AuctionHouseFrame ~= nil and AuctionHouseFrame:IsShown())
- preview.SearchRecipe.itemID = source and source.itemID
-	if not learn and C_TradeSkillUI.GetRecipeSourceText then
-		learn = ns.Readable(C_TradeSkillUI.GetRecipeSourceText(recipeID))
-	end
-	if not learn or learn == "" then
-		learn = L["Source unknown"]
-	end
-	if source and source.itemID then
-		learn = string.format(L["%s: %s"], learn, ItemName(source.itemID))
-	end
-	local y = Place(preview.Status, learn, body, headerHeight + 8)
+	local source, lines = ns.RecipeLearningDetails(info, ctx)
+	preview.SearchRecipe:SetShown(source ~= nil and source.itemID ~= nil and AuctionHouseFrame ~= nil and AuctionHouseFrame:IsShown())
+	preview.SearchRecipe.itemID = source and source.itemID
+	local y = Place(preview.Status, table.concat(lines, "\n"), body, headerHeight + 8)
 	local description = ns.Readable(C_TradeSkillUI.GetRecipeDescription(recipeID, {}))
 	if not output and (not description or description == "") then
 		description = ns.Readable(C_Spell.GetSpellDescription(recipeID))
@@ -423,9 +461,9 @@ local function Refresh()
 			row = ItemRow(body, false)
 			preview.Rows[i] = row
 		end
-		row.itemID = reagent.itemID
 		local button = row.Button --[[@as SkillUpPreviewReagentIcon]]
 		button:SetReagent({ itemID = reagent.itemID })
+		ns.BindPreviewItem(row, reagent.itemID)
 		button.Count:Hide()
 		local have, need = ns.Have(reagent.itemID), reagent.quantity
 		row.Name:SetText(countFormat:format(have, need) .. " " .. ItemName(reagent.itemID))
@@ -440,6 +478,7 @@ local function Refresh()
 	y = y + math.ceil(reagentCount / 2) * rowHeight
 	for i = reagentCount + 1, #preview.Rows do
 		preview.Rows[i]:Hide()
+		ns.BindPreviewItem(preview.Rows[i], nil)
 	end
 	local cost = reagents and PriceText(d, recipeID)
 	if not reagents then
@@ -611,9 +650,13 @@ end
 ---@param page SkillUpCraftingPage
 ---@param recipeID integer
 ---@param name string
-function ns.ShowUnlearnedRecipePreview(page, recipeID, name)
-	---@diagnostic disable-next-line: missing-fields
-	local recipe = C_TradeSkillUI.GetRecipeInfo(recipeID) or { recipeID = recipeID, name = name, learned = false }
+function ns.ShowUnlearnedRecipePreview(page, recipeID, name, entry)
+	-- Do not write supplemental fields into the game's recipe record.
+	local native = C_TradeSkillUI.GetRecipeInfo(recipeID)
+	local recipe = {}
+	for key, value in pairs(native or {}) do recipe[key] = value end
+	recipe.recipeID, recipe.name, recipe.learned = recipeID, name, false
+	recipe.skillUpUnlearned = entry
 	OpenPreview(page, recipe)
 end
 

@@ -539,11 +539,14 @@ function ns.ShowRecipeTooltip(_, row, data)
 	if not ns.settings.showTooltip or not info then
 		return
 	end
-	local recipeInfo = Professions.GetHighestLearnedRecipe(info) or info
+	local recipeInfo = info.learned == false and info or Professions.GetHighestLearnedRecipe(info) or info
 	local ctx = ns.SkillContext()
 	local d = ns.Describe(recipeInfo, ctx)
 
-	local learn = recipeInfo.learned == false and ctx and ns.LearnSource(ctx, recipeInfo.recipeID) or nil
+	local learn, learningLines
+	if recipeInfo.learned == false then
+		learn, learningLines = ns.RecipeLearningDetails(recipeInfo, ctx)
+	end
 	local where = ns.settings.recipeTooltip
 	local anchor = where == "cursor" and "ANCHOR_CURSOR" or where == "row" and "ANCHOR_RIGHT" or "ANCHOR_NONE"
 	-- Blizzard can display a truncated name for this row before sending RecipeListOnEnter.
@@ -575,8 +578,13 @@ function ns.ShowRecipeTooltip(_, row, data)
 	else
 		GameTooltip_AddDisabledLine(tooltip, L["No skill data for this recipe yet."])
 	end
+	if learningLines then
+		GameTooltip_AddDisabledLine(tooltip, string.format(L["Not learned · %s"], learningLines[1]))
+		for i = 2, #learningLines do
+			tooltip:AddLine(learningLines[i], 1, 1, 1, true)
+		end
+	end
 	if learn then
-		GameTooltip_AddDisabledLine(tooltip, string.format(L["Not learned · %s"], ns.LearnSourceText(learn)))
 		if learn.kind == "trainer" and ctx then
 			local training = ns.TrainingFor(ctx, recipeInfo.recipeID)
 			local fee = training and training[1]

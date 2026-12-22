@@ -501,7 +501,7 @@ function ns.AttachRecipeRows(page, recipeList)
 			return
 		end
 		ns.HideOwnedTooltip(button)
-		ns.ShowUnlearnedRecipePreview(page, info.recipeID, info.name)
+		ns.ShowUnlearnedRecipePreview(page, info.recipeID, info.name, info.skillUpUnlearned)
 	end
 
 	---@return SkillUpUnlearnedRow

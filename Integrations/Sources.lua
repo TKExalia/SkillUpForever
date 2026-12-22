@@ -504,6 +504,104 @@ local function RecipeTrainers(recipeID)
 	return eligible
 end
 
+-- A row's compact label is allowed to omit the source for space, but the detail
+-- and tooltip should show every available kind of evidence. Never infer a drop
+-- or trainer from the required skill alone.
+local learningItemRequests = {}
+function ns.RecipeLearningDetails(info, profession)
+	local recipeID = info.recipeID
+	local source = info.skillUpUnlearned or (profession and ns.LearnSource(profession, recipeID))
+	local catalogue = C.Recipe(recipeID)
+	if not source and catalogue and catalogue.item then
+		source = { kind = "scroll", itemID = catalogue.item, skill = (catalogue.skill or 0) }
+		if catalogue.skill and profession then
+			source.skill = source.skill + profession.modifier
+		end
+	end
+	local lines, seen = {}, {}
+	local function Add(line)
+		if line and line ~= "" and not seen[line] then
+			lines[#lines + 1] = line
+			seen[line] = true
+		end
+	end
+	local function ItemLabel(itemID)
+		local name = ns.Readable(C_Item.GetItemNameByID(itemID))
+		if not name and not learningItemRequests[itemID] then
+			learningItemRequests[itemID] = true
+			ns.RequestItemData(itemID)
+		end
+		return name or string.format(L["item %d"], itemID)
+	end
+	if source then
+		local label = ns.LearnSourceText(source)
+		if source.itemID then
+			label = string.format(L["%s: %s"], label, ItemLabel(source.itemID))
+		end
+		Add(label)
+	end
+	if C_TradeSkillUI.GetRecipeSourceText then
+		Add(ns.Readable(C_TradeSkillUI.GetRecipeSourceText(recipeID)))
+	end
+	local function AddNPCLine(label, npcID)
+		local npc = C.NPC(npcID)
+		if not npc or not npc.name then
+			return false
+		end
+		local where = ns.NPCLocation(npcID)
+		Add(label .. ": " .. npc.name .. (where.label and (" (" .. ns.LocationText(where) .. ")") or ""))
+		return true
+	end
+	if source and source.kind == "trainer" and profession then
+		local trainer = ns.NearestRecipeTrainer(profession, recipeID)
+		if trainer then
+			AddNPCLine(L["Nearest trainer"], trainer)
+		end
+	end
+	-- The bundled pattern and observed merchants can still supply evidence if
+	-- no external catalogue is installed or the asynchronous scan is pending.
+	if not catalogue and source and source.itemID then
+		local itemID = source.itemID
+		local item = C.ItemSources(itemID)
+		catalogue = {
+			item = itemID,
+			vendors = item and item.vendors or {},
+			quests = item and item.quests or {},
+			drops = ns.ScrollDrops and ns.ScrollDrops[itemID] or {},
+			world = ns.WorldDrops and ns.WorldDrops[itemID] or false,
+		}
+	end
+	if catalogue then
+		if catalogue.item and source and catalogue.item ~= source.itemID then
+			Add(string.format(L["%s: %s"], L["Recipe item"], ItemLabel(catalogue.item)))
+		end
+		-- Bound the detail panel height for recipes with many possible sources.
+		local count = 0
+		local function AddNPCs(label, ids, isDrop)
+			for _, entry in ipairs(ids or {}) do
+				if count >= 5 then break end
+				local npcID = isDrop and entry[1] or entry
+				if AddNPCLine(label, npcID) then count = count + 1 end
+			end
+		end
+		AddNPCs(L["Sold by"], catalogue.vendors)
+		for _, questID in ipairs(catalogue.quests or {}) do
+			local quest = C.Quest(questID)
+			if quest and quest.title and count < 5 then
+				Add(L["Quest"] .. ": " .. quest.title)
+				count = count + 1
+			end
+		end
+		AddNPCs(L["Dropped by"], catalogue.drops, true)
+		if catalogue.world then Add(L["World drop"]) end
+	end
+	if #lines == 0 then Add(L["Source unknown"]) end
+	-- A generic category/unknown source is honest, and the provider hint gives
+	-- the player a way to get more details if the data is not available.
+	if #lines == 1 and C.Hint then Add(C.Hint(false)) end
+	return source, lines
+end
+
 -- The nearest trainer, of your faction, who teaches one recipe. A trainer whose rank cap covers the recipe
 -- is not enough: only one who lists it will talk (#722). Nil until the trainers are read, and nil when no
 -- trainer of your faction teaches it; `known` is false while nobody could say where one stands, so a caller
