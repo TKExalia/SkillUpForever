@@ -95,3 +95,6 @@ These describe the intended changes; in-game verification remains outstanding. O
 
 ## DE v35
 - Hover over Create All to see its estimated total crafting time and the number of crafts. Use the native page's craftable count and the recipe spell's cast time, not the number of items produced. The tooltip reads on hover and leaves the native craft action and error tooltip untouched. Times exclude delays and interruptions; in-game verification pending.
+
+## DE v36
+- Apply the native Slots filter to supplemental unlearned recipes as well as native recipe rows. Match the crafted output's equipment location against the checked slot names, including common multi-slot/alternate equipment types and non-equippable created items. Unknown output slots are excluded while filtered and retried when item data arrives; Check All restores the unrestricted list. In-game verification pending.

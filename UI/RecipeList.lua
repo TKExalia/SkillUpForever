@@ -226,6 +226,7 @@ local nativeProvider
 local builtProviders = setmetatable({}, { __mode = "k" })
 ---@type table<integer, true>
 local pendingLevels = {}
+local pendingSlots = {}
 
 ---@param node SkillUpTreeNode
 ---@param learned SkillUpRecipeNodeData[]
@@ -338,6 +339,105 @@ local function HasMaterials(recipeID)
  return true
 end
 
+-- Blizzard's slot menu exposes the localized names for this profession's
+-- available filter indices (not fixed inventory slot IDs). Read exactly the
+-- checkbox state the menu uses; a checked entry is NOT filtered out.
+local function SelectedSlots()
+	local api = C_TradeSkillUI
+	if not (api.GetAllFilterableInventorySlotsCount and api.GetFilterableInventorySlotName
+		and api.IsInventorySlotFiltered) then return nil end
+	local count = ns.Readable(api.GetAllFilterableInventorySlotsCount())
+	if type(count) ~= "number" or count < 1 then return nil end
+	local selected, restricted = {}, false
+	for index = 1, count do
+		local filtered = ns.Readable(api.IsInventorySlotFiltered(index))
+		if filtered == true then
+			restricted = true
+		elseif filtered == false then
+			local name = ns.Readable(api.GetFilterableInventorySlotName(index))
+			if type(name) == "string" then selected[name] = true end
+		end
+	end
+	-- nil means no restriction; an empty table means every slot is unchecked.
+	return restricted and selected or nil
+end
+
+-- Equipment locations are locale-independent. Match their normal slot
+-- labels (including alternate inventory-type labels and English fallbacks)
+-- against the names returned by the native filter for this profession.
+local slotNames = {
+	head = {"INVTYPE_HEAD", "HEADSLOT", "Head"},
+	neck = {"INVTYPE_NECK", "NECKSLOT", "Neck"},
+	shoulder = {"INVTYPE_SHOULDER", "SHOULDERSLOT", "Shoulder", "Shoulders"},
+	back = {"INVTYPE_CLOAK", "BACKSLOT", "Back", "Cloak"},
+	chest = {"INVTYPE_CHEST", "INVTYPE_ROBE", "CHESTSLOT", "Chest"},
+	shirt = {"INVTYPE_BODY", "SHIRTSLOT", "Shirt"},
+	tabard = {"INVTYPE_TABARD", "TABARDSLOT", "Tabard"},
+	waist = {"INVTYPE_WAIST", "WAISTSLOT", "Waist"},
+	legs = {"INVTYPE_LEGS", "LEGSSLOT", "Legs"},
+	feet = {"INVTYPE_FEET", "FEETSLOT", "Feet"},
+	wrist = {"INVTYPE_WRIST", "WRISTSLOT", "Wrist"},
+	hands = {"INVTYPE_HAND", "HANDSSLOT", "Hands"},
+	finger = {"INVTYPE_FINGER", "FINGER0SLOT", "FINGER1SLOT", "Finger"},
+	trinket = {"INVTYPE_TRINKET", "TRINKET0SLOT", "TRINKET1SLOT", "Trinket"},
+	main = {"INVTYPE_WEAPONMAINHAND", "MAINHANDSLOT", "Main Hand"},
+	off = {"INVTYPE_WEAPONOFFHAND", "SECONDARYHANDSLOT", "Off Hand"},
+	ranged = {"INVTYPE_RANGED", "RANGEDSLOT", "Ranged"},
+	bag = {"INVTYPE_BAG", "INVTYPE_QUIVER", "Bag"},
+	ammo = {"INVTYPE_AMMO", "AMMOSLOT", "Ammo"},
+	created = {"TRADESKILL_FILTER_CREATED_ITEMS", "INVTYPE_NON_EQUIP", "Created Items"},
+}
+local equipSlots = {
+	INVTYPE_HEAD = {"head"}, INVTYPE_NECK = {"neck"}, INVTYPE_SHOULDER = {"shoulder"},
+	INVTYPE_CLOAK = {"back"}, INVTYPE_CHEST = {"chest"}, INVTYPE_ROBE = {"chest"},
+	INVTYPE_BODY = {"shirt"}, INVTYPE_TABARD = {"tabard"}, INVTYPE_WAIST = {"waist"},
+	INVTYPE_LEGS = {"legs"}, INVTYPE_FEET = {"feet"}, INVTYPE_WRIST = {"wrist"},
+	INVTYPE_HAND = {"hands"}, INVTYPE_FINGER = {"finger"}, INVTYPE_TRINKET = {"trinket"},
+	INVTYPE_WEAPON = {"main", "off"}, INVTYPE_2HWEAPON = {"main"}, INVTYPE_WEAPONMAINHAND = {"main"},
+	INVTYPE_WEAPONOFFHAND = {"off"}, INVTYPE_SHIELD = {"off"}, INVTYPE_HOLDABLE = {"off"},
+	INVTYPE_RANGED = {"ranged"}, INVTYPE_RANGEDRIGHT = {"ranged"}, INVTYPE_THROWN = {"ranged"},
+	INVTYPE_RELIC = {"ranged"}, INVTYPE_BAG = {"bag"}, INVTYPE_QUIVER = {"bag"},
+	INVTYPE_AMMO = {"ammo"}, INVTYPE_NON_EQUIP = {"created"}, [""] = {"created"},
+}
+local function OutputEquipLocation(itemID)
+	if C_Item.GetItemInfoInstant then
+		local id, _, _, equip = C_Item.GetItemInfoInstant(itemID)
+		equip = ns.Readable(equip)
+		if ns.Readable(id) and type(equip) == "string" then return equip end
+	end
+	if C_Item.GetItemInfo then
+		local equip = ns.Readable((select(9, C_Item.GetItemInfo(itemID))))
+		if type(equip) == "string" then return equip end
+	end
+end
+
+local function MatchesSlot(recipeID, selected)
+	if not selected then return true end
+	if not next(selected) then return false end
+	-- Use the product, never the schematic item which teaches it. If its
+	-- equip location is not known, do not let an unrelated recipe through.
+	local output = ns.RecipeOutput(recipeID)
+	local itemID = output and output.itemID
+	if not itemID then return false end
+	local equip = OutputEquipLocation(itemID)
+	if equip == nil then
+		if not pendingSlots[itemID] then
+			pendingSlots[itemID] = true
+			ns.RequestItemData(itemID)
+		end
+		return false
+	end
+	for _, slot in ipairs(equipSlots[equip] or {}) do
+		for _, label in ipairs(slotNames[slot]) do
+			local localized = _G[label]
+			if selected[label] or (type(localized) == "string" and selected[localized]) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function UnlearnedMissing(seen, ctx)
 	local missing = {}
 	-- The client's name filter, not the box: a level search such as "10-20" is an item level range to it.
@@ -346,6 +446,7 @@ local function UnlearnedMissing(seen, ctx)
 	local onlySkillUps = getOnlySkillUps and ns.Readable(getOnlySkillUps())
  local getMaterials = C_TradeSkillUI.GetOnlyShowMakeableRecipes
  local onlyMaterials = getMaterials and ns.Readable(getMaterials())
+	local slots = SelectedSlots()
 	local minimum, maximum = 0, 0
 	if C_TradeSkillUI.GetRecipeItemLevelFilter then
 		local low, high = C_TradeSkillUI.GetRecipeItemLevelFilter()
@@ -358,6 +459,7 @@ local function UnlearnedMissing(seen, ctx)
 			and (not onlySkillUps or CanGainSkill(entry, ctx))
    and (not onlyMaterials or HasMaterials(entry.recipeID))
 			and MatchesItemLevel(entry.recipeID, minimum, maximum)
+			and MatchesSlot(entry.recipeID, slots)
 		then
 			seen[entry.recipeID] = true
 			missing[#missing + 1] = { recipeInfo = UnlearnedInfo(entry) }
@@ -814,9 +916,12 @@ function ns.AttachRecipeList()
 		end
 	end, ns)
 	EventRegistry:RegisterCallback("Professions.RecipeListOnEnter", ns.ShowRecipeTooltip, ns)
-	ns.WhenEvent("ITEM_DATA_LOAD_RESULT", function(itemID)
-		if pendingLevels[itemID] then
-			pendingLevels[itemID] = nil
+	ns.WhenEvent("ITEM_DATA_LOAD_RESULT", function(itemID, success)
+		local slotPending = pendingSlots[itemID]
+		pendingSlots[itemID] = nil
+		local levelPending = pendingLevels[itemID]
+		pendingLevels[itemID] = nil
+		if levelPending or (slotPending and success and OutputEquipLocation(itemID) ~= nil) then
 			return "recipeFilter"
 		end
 	end)
