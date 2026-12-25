@@ -253,7 +253,8 @@ local function FitUnlearnedRow(button, width)
 	end
 	button.fittedData = data
 	button.fittedWidth = width
-	local available = math.max(1, width - UNLEARNED_LABEL_LEFT - 4)
+	local iconSpace = ns.ApplyRecipeRowAppearance(button, info.recipeID, false)
+	local available = math.max(1, width - UNLEARNED_LABEL_LEFT - 4 - iconSpace)
 	button.Label:SetText(info.name)
 	local full, short
 	if ns.settings.showRowText then

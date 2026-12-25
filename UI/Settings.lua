@@ -141,6 +141,9 @@ function ns.RegisterSettings()
 			L["Lists only the recipes whose product is a buff you can use at your level: elixirs, flasks, Well Fed food, protection potions, stones, oils and armour kits. Highest required level first. Learned recipes come first, then unlearned ones when those are listed."]
 		)
 
+		Checkbox(rows, "showRowItemQuality", "Color recipe names by item rarity", "Use the crafted item's rarity color for the recipe name, on learned and unlearned recipes. Common items retain their normal color.")
+		Checkbox(rows, "showRowItemIcon", "Show crafted item icons on recipe rows", "Show a small icon of the crafted item beside its recipe name. Takes space from the name, not the skill-up and profit display.")
+
 		Checkbox(
 			rows,
 			"showRowText",

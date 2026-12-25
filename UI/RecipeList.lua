@@ -82,26 +82,122 @@ end
 local rowTexts = setmetatable({}, { __mode = "k" })
 local tooltipWired = setmetatable({}, { __mode = "k" })
 
+-- Optional visuals use the crafted item (never the recipe scroll or spell icon). Keep all native
+-- frame bookkeeping external, and don't ask for any item data when both options are disabled.
+local ITEM_ICON_SIZE, ITEM_ICON_GAP = 14, 4
+local rowAppearance = setmetatable({}, { __mode = "k" })
+local appearanceRequests = {}
+
+local function RecipeAppearance(recipeID)
+	if not recipeID or not (ns.settings.showRowItemQuality or ns.settings.showRowItemIcon) then
+		return
+	end
+	local output = ns.RecipeOutput(recipeID)
+	local itemID = output and output.itemID
+	if not itemID then return end
+	local icon, quality, color
+	if ns.settings.showRowItemIcon then
+		icon = ns.Readable(C_Item.GetItemIconByID(itemID))
+	end
+	if ns.settings.showRowItemQuality then
+		quality = ns.Readable(C_Item.GetItemQualityByID(itemID))
+		-- Preserve Blizzard's normal/disabled name color for common items, including unlearned recipes.
+		if quality ~= nil and quality ~= 1 then
+			color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+		end
+	end
+	if ((ns.settings.showRowItemIcon and not icon) or (ns.settings.showRowItemQuality and quality == nil))
+		and not appearanceRequests[itemID] then
+		appearanceRequests[itemID] = "pending"
+		ns.RequestItemData(itemID)
+	end
+	return icon, color
+end
+
+-- Returns the space reserved before the label and whether its anchor changed. Both native and
+-- addon-owned rows already have a LEFT label anchor; leave all other native regions unchanged.
+function ns.ApplyRecipeRowAppearance(row, recipeID, native)
+	local icon, color = RecipeAppearance(recipeID)
+	local state = rowAppearance[row]
+	if not (state or icon or color) or not row.Label then return 0, false end
+	if not state then
+		state = {}
+		rowAppearance[row] = state
+	end
+	local label = row.Label
+	local changed = false
+	if icon and not state.iconShown then
+		local point, relative, relativePoint, x, y = label:GetPoint(1)
+		if point == "LEFT" then
+			if not state.icon then
+				state.icon = row:CreateTexture(nil, "ARTWORK")
+				state.icon:SetSize(ITEM_ICON_SIZE, ITEM_ICON_SIZE)
+			end
+			state.anchor = { point, relative, relativePoint, x, y }
+			state.icon:ClearAllPoints()
+			state.icon:SetPoint(point, relative, relativePoint, x, y)
+			label:SetPoint(point, relative, relativePoint, x + ITEM_ICON_SIZE + ITEM_ICON_GAP, y)
+			state.iconShown = true
+			changed = true
+		end
+	elseif not icon and state.iconShown then
+		label:SetPoint(unpack(state.anchor))
+		state.icon:Hide()
+		state.iconShown = false
+		changed = true
+	end
+	if state.iconShown then
+		if state.texture ~= icon then
+			state.icon:SetTexture(icon)
+			state.texture = icon
+		end
+		state.icon:Show()
+	end
+
+	-- Only tint the name; never change Blizzard's skill arrows, count, or SkillUp's summary.
+	-- Native hover uses the client's highlight color, restored to rarity by our existing leave hook.
+	if color then
+		if not native or not row:IsMouseOver() then
+			label:SetTextColor(color.r, color.g, color.b)
+		end
+	elseif state.color and recipeID then
+		local default = native and (row:IsMouseOver() and HIGHLIGHT_FONT_COLOR or row:GetLabelColor()) or GRAY_FONT_COLOR
+		label:SetTextColor(default:GetRGB())
+	end
+	state.color = color
+	return state.iconShown and ITEM_ICON_SIZE + ITEM_ICON_GAP or 0, changed
+end
+
+local function RestoreRarityAfterHover(row)
+	local state = rowAppearance[row]
+	local color = state and state.color
+	if color and ns.settings.showRowItemQuality then
+		row.Label:SetTextColor(color.r, color.g, color.b)
+	end
+end
+
 ---@param row SkillUpRecipeRow
 ---@param elementData SkillUpTreeNode
 local function DecorateRow(row, elementData)
 	local data = elementData and elementData:GetData()
 	bindPreview(row, data)
-	if not data then
-		return
-	end
-	local info = data.recipeInfo
+	local info = data and data.recipeInfo
 	if not info then
+		ns.ApplyRecipeRowAppearance(row, nil, true)
 		return
 	end
 	if not tooltipWired[row] then
-		row:HookScript("OnLeave", ns.HideOwnedTooltip)
+		row:HookScript("OnLeave", function(self)
+			ns.HideOwnedTooltip(self)
+			RestoreRarityAfterHover(self)
+		end)
 		row:HookScript("OnHide", ns.HideOwnedTooltip)
 		tooltipWired[row] = true
 	end
 
 	local recipeInfo = Professions.GetHighestLearnedRecipe(info) or info
 	local entry = recipeInfo.skillUpUnlearned
+	local iconSpace, iconChanged = ns.ApplyRecipeRowAppearance(row, recipeInfo.recipeID, true)
 
 	-- The client's own count says how many the bags can make; give it the parentheses the list reads better
 	-- with, and keep it whether or not our row text is on.
@@ -120,10 +216,10 @@ local function DecorateRow(row, elementData)
 		rowTexts[row] = text
 	end
 	-- A recipe SkillUp added sits under the Unlearned divider, which already says it is not learned: its text is
-	-- where and at what skill it is learned, grey like the names Blizzard greys.
+	-- where and at what skill it is learned, grey regardless of the optional rarity tint on the name.
 	if entry then
 		if not ns.settings.showRowText then
-			text:Hide()
+			if iconSpace > 0 or iconChanged then FitLabel(row, text) else text:Hide() end
 		elseif ns.settings.showRowPrices then
 			local d = ns.Describe(recipeInfo, ns.SkillContext())
 			local amount = d.net
@@ -145,7 +241,7 @@ local function DecorateRow(row, elementData)
 	end
 	if not recipeRows then row:EnableMouse(true) end
 	if not ns.settings.showRowText then
-		text:Hide()
+		if iconSpace > 0 or iconChanged then FitLabel(row, text) else text:Hide() end
 		return
 	end
 	local d = ns.Describe(recipeInfo, ns.SkillContext())
@@ -921,7 +1017,9 @@ function ns.AttachRecipeList()
 		pendingSlots[itemID] = nil
 		local levelPending = pendingLevels[itemID]
 		pendingLevels[itemID] = nil
-		if levelPending or (slotPending and success and OutputEquipLocation(itemID) ~= nil) then
+		local appearancePending = appearanceRequests[itemID] == "pending"
+		if appearancePending then appearanceRequests[itemID] = "done" end
+		if levelPending or (appearancePending and success) or (slotPending and success and OutputEquipLocation(itemID) ~= nil) then
 			return "recipeFilter"
 		end
 	end)

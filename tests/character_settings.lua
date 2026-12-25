@@ -46,6 +46,9 @@ assert(mage.settings.trackedProfessions[171] == false)
 assert(mage.settings.routeTargets ~= account.routeTargets)
 assert(mage.settings.trackedProfessions ~= account.trackedProfessions)
 assert(mage.settings.vendor == nil and mage.settings.learned == nil)
+assert(mage.settings.showRowItemQuality == false and mage.settings.showRowItemIcon == false)
+mage.settings.showRowItemQuality = true
+mage.settings.showRowItemIcon = true
 mage.settings.sortMode = "cost"
 mage.settings.showRowChance = true
 mage.settings.routeTargets[171] = 300
@@ -56,6 +59,7 @@ local paladin = login(account)
 assert(paladin.settings.sortMode == "profit" and paladin.settings.showRowChance == false)
 assert(paladin.settings.routeTargets[171] == 225 and paladin.settings.trackedProfessions[171] == false)
 assert(paladin.db.vendor[1] == 50 and paladin.db.learned.Mage[123] == true)
+assert(paladin.settings.showRowItemQuality == false and paladin.settings.showRowItemIcon == false)
 paladin.settings.craftValue = "auction"
 
 mageSaved.windowScale = 999
@@ -64,6 +68,7 @@ local returned = login(account, mageSaved)
 assert(returned.settings.sortMode == "cost" and returned.settings.showRowChance == true)
 assert(returned.settings.craftValue == "vendor" and returned.settings.routeTargets[171] == 300)
 assert(returned.settings.trackedProfessions[171] == true)
+assert(returned.settings.showRowItemQuality == true and returned.settings.showRowItemIcon == true)
 assert(returned.settings.windowScale == 100 and returned.settings.priceSource == "auctionator")
 assert(account.sortMode == "profit" and account.routeTargets[171] == 225)
 local fresh = login(nil)

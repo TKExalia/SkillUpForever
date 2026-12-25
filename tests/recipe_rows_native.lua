@@ -71,14 +71,19 @@ function box:GetScrollTarget() return target end
 local current1, current2 = n1, n2
 function box:ForEachFrame(fn) fn(row1, current1); fn(row2, current2) end
 function box:SetDataProvider() error("native provider must never be replaced") end
-local extra = {recipeInfo={recipeID=3, name="Unlearned", skillUpUnlearned={}}}
+local extra = {recipeInfo={recipeID=3, name=string.rep("Unlearned ", 12), skillUpUnlearned={}}}
+local supplementalRow, reservedIconSpace
 local ns = {
 	settings={sortMode="cost",unlearnedSortMode="cost",showRowText=true,showRowPrices=true},
 	MayReorderRecipeList=function() return true end,
 	PlanRecipeList=function()
 		return {mode="flat", learned={d2,d1}, unlearned={extra}, nodeByData={[d1]=n1,[d2]=n2},collapsedData={}}
 	end,
-	SkillContext=function() return {} end, WhenStale=noop, DecorateRecipeRow=function(row, node)
+	SkillContext=function() return {} end, WhenStale=noop, ApplyRecipeRowAppearance=function(button,id,native)
+		assert(id==3 and native==false)
+		supplementalRow=button
+		return reservedIconSpace or 0
+	end, DecorateRecipeRow=function(row, node)
 		assert(not insideNative, "decoration inside native callback")
 		decorated[#decorated + 1] = { row, node }
 	end,
@@ -150,3 +155,26 @@ controller.Invalidate()
 tick()
 assert(select(2,row1:GetPoint(1))==target and select(2,row2:GetPoint(1))==target, "native anchors restored")
 print("Native row layout, deferred decoration and selection regression tests passed")
+
+-- Refit supplemental rows when an appearance setting changes: only name width
+-- shrinks, and the same profit-priority summary remains visible.
+ns.MayReorderRecipeList=function() return true end
+recipeList:SetHeight(300)
+recipeList:OnSizeChanged(320,300)
+controller.Invalidate(true)
+tick()
+tick()
+assert(supplementalRow and supplementalRow:IsShown())
+local originalWidth=supplementalRow.Label:GetWidth()
+local originalSummary=supplementalRow.Source.text
+assert(supplementalRow.Source:IsShown())
+reservedIconSpace=18
+controller.Invalidate(true)
+tick()
+assert(supplementalRow.Label:GetWidth()==originalWidth-18)
+assert(supplementalRow.Source:IsShown() and supplementalRow.Source.text==originalSummary)
+reservedIconSpace=0
+controller.Invalidate(true)
+tick()
+assert(supplementalRow.Label:GetWidth()==originalWidth)
+print("Supplemental recipe row icon space and summary fitting passed")
